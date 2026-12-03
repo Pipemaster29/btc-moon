@@ -265,6 +265,24 @@ no código, com número:
   venda. Juiz: o próximo ciclo (`docs/preregistro-ciclo.md`). `npm run
   medir-ciclo` e `npm run testar-ciclo`.
 
+- **"Compre BTC com o VIX acima de 30, apare abaixo de 15" não escolhe o
+  momento (03/12), a pedido: "um algoritmo [...] e uma simulação do passado e
+  uma do futuro".** `lib/vixBtc.ts`: começa em caixa, vai a 100% em BTC no
+  primeiro dia com o VIX da véspera (FRED, sem chave) acima de 30 e apara a
+  50% no primeiro abaixo de 15. Desde 2014, US$ 10 mil viram US$ 1,41 mi
+  contra US$ 779 mil do segurar — sorte do começo: o VIX só passou de 30 em
+  25/08/2015, e a regra atravessou a queda de 2014 em caixa. Da primeira
+  compra em diante, segurar faz US$ 2,64 mi e a regra US$ 1,41 mi, com o
+  Sharpe empatado com 77% fixo (1,06 contra 1,09); de 2020 em diante perde dos
+  dois. Na grade de 100 limiares e aparas, 22 ganham da mistura de mesma
+  exposição nas duas metades; no placebo (o VIX deslocado no tempo), 16 de 146
+  passam do Sharpe dela. O futuro (5.000 caminhos de 3 anos, bootstrap em
+  blocos de 60 dias dos pares retorno do BTC–VIX): ganha do segurar em 34% com
+  a tendência do passado e em 59% sem ela; o que entrega é menos queda (−58%
+  contra −76% na mediana sem tendência), que a mistura fixa também entrega. Não
+  foi pré-registrada: veio pronta do pedido. `npm run medir-vix` e `npm run
+  testar-vix`; o painel está na aba Bitcoin.
+
 Se você for propor algo novo, meça primeiro. Se não der para medir, escreva que
 não deu.
 
@@ -286,6 +304,7 @@ npm run medir-insiders # depósito de insider em corretora antecede queda? → d
 npm run previsao     # a nota de hoje de cada moeda, com os pesos medidos (uma vez por dia) → data/previsao.json
 npm run medir-previsao # o algoritmo de previsão funciona? → data/previsao-medicao.json
 npm run medir-ciclo  # o padrão dos 1.064 / 364 dias e a grade → data/ciclo-medicao.json (à mão, no main)
+npm run medir-vix    # a regra do VIX (>30 compra, <15 apara): passado, grade, placebo e o futuro → data/vix-medicao.json (à mão, no main)
 npm run dados        # traz para data/ os dados vivos do robô (branch `dados`)
 ```
 
@@ -498,6 +517,7 @@ deles e as posições dos robôs no fim de tudo.
 | `lib/quant.ts` | a mesa de risco: a ficha (`fichaDe`), o Sharpe probabilístico e o deflacionado, a trilha mínima, o bootstrap estacionário, o PBO por CSCV, o walk-forward, a paridade de risco do fundo (`paridadeDeRisco`, e `fundoAoVivo` para a página). **Puro e sem `node:`**: a medição e a página usam as mesmas funções |
 | `lib/cicloBtc.ts` | o padrão dos 1.064 / 364 dias: a versão que se corrige pelo preço (`simularAdaptativo`), o calendário literal e o segurar, sobre as velas diárias da Bitstamp. **Puro e sem `node:`**; a aba Bitcoin roda a cada montagem e marca as operações no gráfico (`PriceChart`, prop `ciclo`) |
 | `components/CicloPanel.tsx`, `CurvaCiclo.tsx` | o painel do ciclo na aba Bitcoin: o que a regra espera agora, a carteira de US$ 10 mil desde 2013 em escala log e por que isso não prova nada |
+| `lib/vixBtc.ts`, `components/VixPanel.tsx` | a regra do VIX no BTC: o casamento com o VIX da VÉSPERA (`casarVix`), a regra (`simularVix`, que aceita o estado de hoje para o futuro), as réguas (segurar e mistura fixa de mesma exposição), o placebo (`deslocarVix`) e o bootstrap em blocos dos pares (`caminhosFuturos`, com semente). **Puro e sem `node:`**; o painel fica na aba Bitcoin e lê `data/vix-medicao.json` |
 | `lib/pancadas.ts` | as PANCADAS de uma moeda (fechamento ≥ +50% em 7 dias): a forma (assimetria, agrupamento, a parte da alta que vem delas) e o teste de comprar depois, com o ataque por mês. **Puro e sem `node:`** |
 | `scripts/estudar-moeda.mts`, `components/EstudoMoedaPanel.tsx` | o estudo de uma moeda no ciclo do BTC (`npx tsx scripts/estudar-moeda.mts HBAR` → `data/estudo-hbar.json`) e o painel dele na aba Bitcoin, com o livro de ordens da moeda nas datas do BTC |
 | `lib/overview.ts` | junta tudo numa linha por moeda |
@@ -557,6 +577,7 @@ vesting, estudos) ficam no `main`: a página os lê do disco do build.
 | `data/btc-financiamento-diario.json` | o financiamento do BTCUSDT somado por dia, desde 09/2019, e a suposição de antes (`antes`): é o que a vendida do ciclo cobra na página. Dia depois da gravação conta zero, que nunca favorece a vendida. Fica no `main` | `npm run medir-ciclo` |
 | `data/ciclo-altcoins.json` | 30 altcoins (a HBAR desde 26/11) nas datas do ciclo do BTC: a distância do extremo de cada uma ao do BTC e a carteira do BTC aplicada a ela. Fica no `main` | `npx tsx scripts/ciclo-altcoins.mts` |
 | `data/estudo-hbar.json` | o estudo da HBAR: pancadas, comparação com o BTC e as outras 29, o teste de comprar depois da pancada, o caminho depois do fundo de 2022 e as ordens nas datas do BTC. Fica no `main` | `npx tsx scripts/estudar-moeda.mts HBAR` |
+| `data/vix-medicao.json` | a regra do VIX: o passado (desde 2014, desde a 1ª compra e as metades), as ordens, as curvas semanais, a grade, o placebo e os dois futuros. Fica no `main` | `npm run medir-vix` |
 | `data/garimpo.json` | o que o universo da Binance devolveu | `npm run garimpar` |
 | `data/fluxo-binance-AAAA-MM.jsonl` | o que entrou e saiu da carteira quente da Binance, por moeda com perpétuo, **em duas portas**: `cmp`/`vnd` pelo executor de swap (varejo comprando/vendendo na DEX) e `dep`/`saq` direto (depósito/saque). Janelas cortadas na meia-noite UTC, cada uma com falhas, lacuna e a contraparte dominante. **Só existe para frente**: o nó guarda ~100 h | `npm run fluxo-binance` |
 | `data/fluxo-binance.json` | o último bloco lido, a identificação de cada token (perpétuo e preço conferidos, última passagem) e a memória das em vista já anunciadas. **É daqui que sai o conjunto em vista** | idem |

@@ -10,6 +10,7 @@ import { getBitcoinAnalysis } from "@/lib/bitcoin";
 import { getCandles } from "@/lib/bitstamp";
 import { agendaDaPublicada, diasDasVelas, quedaMaxima, simularCalendario, simularComVendida, simularExposicao, simularSegurar } from "@/lib/cicloBtc";
 import EstudoMoedaPanel, { type EstudoMoeda } from "@/components/EstudoMoedaPanel";
+import VixPanel, { type MedicaoVix } from "@/components/VixPanel";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { getLiquidez } from "@/lib/liquidez";
@@ -90,6 +91,15 @@ async function getEstudoHbar(): Promise<EstudoMoeda | null> {
   }
 }
 
+/** A regra do VIX, gerada à mão (`npm run medir-vix`) e guardada no `main`. */
+async function getMedicaoVix(): Promise<MedicaoVix | null> {
+  try {
+    return JSON.parse(await readFile(path.join(process.cwd(), "data", "vix-medicao.json"), "utf8"));
+  } catch {
+    return null;
+  }
+}
+
 /** Um ponto por semana, mais os dias de operação e o último: ~700 pontos por linha em vez de ~4.700. */
 function semanal(curva: { t: number; patrimonio: number }[], manter: Set<number>): PontoCiclo[] {
   return curva.filter((p, i) => i % 7 === 0 || i === curva.length - 1 || manter.has(p.t)).map((p) => ({ t: p.t, v: p.patrimonio }));
@@ -143,13 +153,14 @@ export default async function Home() {
   // O painel de liquidez lê o FRED e pode voltar nulo quando ele está fora; a
   // página inteira não pode depender disso, então as duas leituras correm em
   // paralelo e a de liquidez tem direito a falhar sozinha.
-  const [analysis, liquidez, ciclo, medicaoCiclo, altcoinsCiclo, estudoHbar] = await Promise.all([
+  const [analysis, liquidez, ciclo, medicaoCiclo, altcoinsCiclo, estudoHbar, medicaoVix] = await Promise.all([
     getBitcoinAnalysis(),
     getLiquidez(),
     getCiclo(),
     getMedicaoCiclo(),
     getAltcoinsCiclo(),
     getEstudoHbar(),
+    getMedicaoVix(),
   ]);
 
   const rsiSignal =
@@ -217,6 +228,8 @@ export default async function Home() {
           )}
 
           {estudoHbar && ciclo && <EstudoMoedaPanel e={estudoHbar} procurando={ciclo.adaptativo.estado.procurando} gatilho={ciclo.adaptativo.estado.gatilho} />}
+
+          {medicaoVix && <VixPanel m={medicaoVix} />}
 
           {liquidez && <LiquidityPanel dados={liquidez} />}
 
