@@ -126,6 +126,8 @@ async function getCiclo() {
     ];
     return {
       marcas,
+      // O último candle FECHADO: `diasDasVelas` tira o de hoje, que ainda está aberto.
+      ultimoDia: dias.at(-1)?.t ?? NaN,
       adaptativo: { ...adaptativo, quedaMax: quedaMaxima(adaptativo.curva), curva: [], dias: [] },
       vendida: { final: vendida.final, quedaMax: quedaMaxima(vendida.curva), pernas: vendida.pernas },
       // O livro de ordens: as mesmas decisões contadas em unidades, à vista e com a vendida.
@@ -224,6 +226,7 @@ export default async function Home() {
               medicao={medicaoCiclo}
               altcoins={altcoinsCiclo}
               ordens={ciclo.ordens}
+              ultimoDia={ciclo.ultimoDia}
             />
           )}
 

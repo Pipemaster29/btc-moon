@@ -83,7 +83,10 @@ export default function CicloPanel({
   medicao,
   altcoins,
   ordens,
+  ultimoDia,
 }: {
+  /** O último candle diário FECHADO que a regra leu (segundos). */
+  ultimoDia: number;
   adaptativo: Resultado & { quedaMax: number };
   vendida: { final: number; quedaMax: number; pernas: PernaVendida[] };
   calendario: Resultado & { quedaMax: number };
@@ -96,7 +99,9 @@ export default function CicloPanel({
 }) {
   const ultimaData = medicao?.datas?.operacoes.at(-1);
   const e = adaptativo.estado;
-  const extremoDe = (m: Marca): Extremo | undefined => adaptativo.extremos.find((x) => x.confirmadoEm === m.t);
+  // A ordem sai na abertura seguinte ao fechamento que a decidiu: o extremo é o confirmado no dia da DECISÃO.
+  const extremoDe = (m: Marca): Extremo | undefined => adaptativo.extremos.find((x) => x.confirmadoEm === m.decidida);
+  const ultimoFechado = adaptativo.dias?.at(-1)?.t ?? ultimoDia;
   const ultimaCal = calendario.marcas.at(-1);
   const calComprado = calendario.estado.comprado && ultimaCal;
   // O post é de 12/12/2023: a primeira venda depois dele é a única decisão que ele não viu.
@@ -113,19 +118,31 @@ export default function CicloPanel({
           Por isso existem duas versões: o <b>calendário</b>, ao pé da letra, e a que <b>se corrige pelo preço</b> — a data abre a busca, o fundo
           anda para frente a cada mínima nova, a compra é o fechamento 20% acima dele, e a venda é o primeiro de dois sinais: cair 20% da máxima ou
           fechar abaixo da EMA 200 diária. E entre a venda e a compra, em vez de ficar parada, a carteira fica <b>vendida 1x no perpétuo</b> — é
-          o que pega a queda em linha reta sem precisar acertar topo nem fundo. Tudo com o fechamento do dia, que qualquer gráfico mostra.
+          o que pega a queda em linha reta sem precisar acertar topo nem fundo. Tudo como um trader faria: a decisão com o fechamento do
+          dia, que qualquer gráfico mostra, e a ordem na abertura do candle seguinte — nunca a um preço que já passou.
         </p>
       </div>
 
       {/* Agora: o que a regra está esperando, como uma lista que se confere no gráfico diário. */}
       <div className="rounded-lg bg-black/[0.03] dark:bg-white/[0.04] p-4 text-sm flex flex-col gap-3">
         <p className="text-[10px] tracking-widest uppercase text-black/45 dark:text-white/45">Agora — para conferir no fechamento diário (00h UTC, 21h de Brasília)</p>
+        <p className="text-xs text-black/55 dark:text-white/55">
+          A regra leu até o candle de <b>{data(ultimoFechado)}</b>, o último fechado. O de hoje ainda está aberto e não decide nada: a mínima e o
+          fechamento dele só contam às 00h UTC, quando ele fecha.
+        </p>
+        {e.pendente && (
+          <p className="rounded-md border border-black/15 dark:border-white/20 px-3 py-2">
+            <b>Ordem pendente: {ROTULO[e.pendente.tipo].toLowerCase()}</b>, decidida no fechamento de {data(e.pendente.decidida)} (a{" "}
+            {usd(e.pendente.precoDecisao)}). Sai na abertura de {data(e.pendente.decidida + 86_400)}, ao preço que ela tiver — não ao do fechamento que a
+            decidiu.
+          </p>
+        )}
         {e.procurando === "fundo" ? (
           <ol className="flex flex-col gap-2 list-decimal pl-5">
             {vendidaAberta && (
               <li>
                 <b>Vendido 1x desde {data(vendidaAberta.de)}, a {usd(vendidaAberta.entrada)}</b>: {pct(1 - precoAgora / vendidaAberta.entrada)} de
-                preço a favor, mais o financiamento recebido. A vendida fecha no mesmo fechamento em que a compra abaixo dispara.
+                preço a favor, mais o financiamento recebido. A vendida fecha junto com a compra abaixo: na abertura seguinte ao fechamento que a dispara.
               </li>
             )}
             <li>
@@ -139,13 +156,14 @@ export default function CicloPanel({
                   ela passa a ser o fundo — e a data anda.
                 </li>
                 <li>
-                  <b>Fecha a vendida e compra quando um candle diário FECHAR acima de {usd(e.gatilho)}</b> ({usd(e.candidato.preco)} × 1,2).{" "}
+                  <b>Fecha a vendida e compra quando um candle diário FECHAR acima de {usd(e.gatilho)}</b> ({usd(e.candidato.preco)} × 1,2) — a
+                  ordem sai na abertura do candle seguinte.{" "}
                   {precoAgora < e.gatilho ? `Faltam ${pct(e.gatilho / precoAgora - 1)} do preço de agora.` : "O preço de agora já passa: vale se o candle fechar assim."}
                 </li>
                 <li className="text-black/60 dark:text-white/60">
                   Comprado, duas saídas. <b>Antes de {data(e.depois)}</b> (fundo + 1.064): só se um fechamento perder o fundo — o fundo era falso, vende e
                   recomeça. <b>Depois</b>: vende no primeiro fechamento abaixo da EMA 200 diária (hoje em {usd(e.ema)}) ou 20% abaixo da máxima desde
-                  {" "}{data(e.depois)} — e, no mesmo fechamento, abre a vendida 1x do urso seguinte.
+                  {" "}{data(e.depois)} — e, na mesma abertura seguinte, abre a vendida 1x do urso seguinte.
                 </li>
               </>
             )}
@@ -192,8 +210,8 @@ export default function CicloPanel({
         <Tile titulo="Comprar e segurar" valor={usdCurto(segurar.final)} linha={`${vezes(segurar.final)} · queda máxima ${pct(segurar.quedaMax)}`} />
       </div>
       <p className="text-xs text-black/45 dark:text-white/45 -mt-3">
-        US$ 10.000 em 30/11/2013, o topo daquele ciclo — a única data escolhida à mão; daí em diante cada data sai da regra. Opera no fechamento
-        do dia, com 0,1% por lado; em caixa, rende zero. A vendida é perpétuo de margem isolada, com o financiamento real do BTCUSDT da Binance desde
+        US$ 10.000 em 30/11/2013, o topo daquele ciclo — a única data escolhida à mão; daí em diante cada data sai da regra. Decide no fechamento e opera na abertura
+        do dia seguinte, com 0,1% por lado; em caixa, rende zero. A vendida é perpétuo de margem isolada, com o financiamento real do BTCUSDT da Binance desde
         09/2019 — o vendido recebeu em todos os anos, de +3% a +31% — e, antes, a suposição de pior caso: pagando 0,01% a cada 8 h. A queda máxima
         é a de 2014, antes de qualquer vendida; desde 2017 ela é a mesma −63% com e sem a vendida, porque vem da perna comprada.
       </p>
@@ -205,7 +223,8 @@ export default function CicloPanel({
         <table className="w-full min-w-[640px] text-sm whitespace-nowrap">
           <thead>
             <tr className="text-left text-xs text-black/45 dark:text-white/45">
-              <th className="py-1.5 pr-3 font-normal">operou em</th>
+              <th className="py-1.5 pr-3 font-normal">decidida no fechamento de</th>
+              <th className="py-1.5 pr-3 font-normal">operou na abertura de</th>
               <th className="py-1.5 pr-3 font-normal">o quê</th>
               <th className="py-1.5 pr-3 font-normal text-right">preço</th>
               <th className="py-1.5 pr-3 font-normal">extremo (dias depois do anterior)</th>
@@ -218,6 +237,7 @@ export default function CicloPanel({
               const x = extremoDe(m);
               return (
                 <tr key={m.t} className="border-t border-black/5 dark:border-white/10">
+                  <td className="py-1.5 pr-3 tabular-nums">{data(m.decidida)}</td>
                   <td className="py-1.5 pr-3 tabular-nums">{data(m.t)}</td>
                   <td className="py-1.5 pr-3">{ROTULO[m.tipo]}</td>
                   <td className="py-1.5 pr-3 text-right tabular-nums">{usd(m.preco)}</td>
@@ -236,8 +256,8 @@ export default function CicloPanel({
         <h3 className="font-semibold text-sm">As ordens, uma a uma</h3>
         <p className="text-xs text-black/55 dark:text-white/55 max-w-3xl">
           A compra é <b>à vista, sem alavancagem</b>: compra-se BTC com todo o patrimônio. A vendida é <b>1x</b> no perpétuo: a margem é o
-          patrimônio inteiro e o tamanho vendido vale o mesmo que ele — nada de 2x ou 3x, que estão medidos acima e reprovam. Cada ordem sai no
-          fechamento diário (00h UTC, 21h de Brasília), no preço desse fechamento, com 0,1% de taxa e escorregada por lado. A versão à vista é a mesma
+          patrimônio inteiro e o tamanho vendido vale o mesmo que ele — nada de 2x ou 3x, que estão medidos acima e reprovam. Cada ordem é decidida no
+          fechamento diário (00h UTC, 21h de Brasília) e executada na abertura do candle seguinte, no preço dessa abertura, com 0,1% de taxa e escorregada por lado. A versão à vista é a mesma
           regra sem a vendida: entre a venda e a compra, o dinheiro fica parado em dólar. <b>O que não é realista é o tamanho</b>: a partir de 2021 a
           carteira passa de US$ 10 milhões e as ordens de 2025 têm 1.300 BTC — uma ordem dessas de uma vez move o preço bem mais que 0,1%, e
           teria de ser picada em dias. Com US$ 10 mil, as primeiras ordens são do tamanho de qualquer conta; os milhões do fim, não.
@@ -567,7 +587,7 @@ export function LivroDeOrdens({
         <table className="w-full min-w-[720px] text-sm whitespace-nowrap">
           <thead>
             <tr className="text-left text-xs text-black/45 dark:text-white/45">
-              <th className="py-1.5 pr-3 font-normal">data (fechamento)</th>
+              <th className="py-1.5 pr-3 font-normal">abertura de</th>
               <th className="py-1.5 pr-3 font-normal">ordem</th>
               <th className="py-1.5 pr-3 font-normal text-right">preço</th>
               <th className="py-1.5 pr-3 font-normal text-right">taxa</th>

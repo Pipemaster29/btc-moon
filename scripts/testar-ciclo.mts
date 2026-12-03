@@ -5,11 +5,13 @@
  * O que mais importa travar: nenhuma decisão olha o futuro (mexer nos dias
  * depois de uma operação não muda a operação), o fundo que é perdido vira
  * "fundo falso" e a data anda para frente, e o calendário literal cai nas
- * datas do post.
+ * datas do post. E, desde 03/12, como um trader de verdade: só vela fechada
+ * decide, a ordem do fechamento sai na ABERTURA seguinte, a decisão do último
+ * dia fica pendente, e a vendida de um dia foi decidida na véspera.
  *
  * Rode com: npm run testar-ciclo
  */
-import { agendaDasDatas, simularExposicao, REGRAS_CICLO, REGRAS_VENDIDA, emaDiaria, financiamentoDiario, simularComVendida, quedaMaxima, simularAdaptativo, simularCalendario, simularMedia, type DiaBtc, type RegrasCiclo } from "../lib/cicloBtc";
+import { diasDasVelas, agendaDasDatas, simularExposicao, REGRAS_CICLO, REGRAS_VENDIDA, emaDiaria, financiamentoDiario, simularComVendida, quedaMaxima, simularAdaptativo, simularCalendario, simularMedia, type DiaBtc, type RegrasCiclo } from "../lib/cicloBtc";
 
 let falhas = 0;
 function confere(nome: string, ok: boolean, obtido: string): void {
@@ -36,7 +38,9 @@ console.log("\na busca só abre na data");
   const r = simularAdaptativo(s, R, SEM);
   confere("o repique antes da abertura não compra", r.marcas.every((m) => dia(m.t) >= 10), r.marcas.map((m) => dia(m.t)).join(",") || "nenhuma");
   confere("o fundo conta só da abertura (69 no dia 10)", r.extremos[0]?.preco === 69, String(r.extremos[0]?.preco));
-  confere("compra quando fecha 20% acima (84 ≥ 82,8, dia 12)", dia(r.marcas[0]?.t ?? 0) === 12 && r.marcas[0].tipo === "compra", `${r.marcas[0]?.tipo} dia ${dia(r.marcas[0]?.t ?? 0)}`);
+  const c = r.marcas[0];
+  confere("decide no fechamento 20% acima (84 ≥ 82,8, dia 12)", c?.tipo === "compra" && dia(c.decidida) === 12, `${c?.tipo} decidida no dia ${dia(c?.decidida ?? 0)}`);
+  confere("e compra na abertura do dia 13, não no fechamento que viu", dia(c?.t ?? 0) === 13 && c.preco === 84, `dia ${dia(c?.t ?? 0)} a ${c?.preco}`);
 }
 
 console.log("\no fundo anda para frente");
@@ -45,7 +49,9 @@ console.log("\no fundo anda para frente");
   const s = serie([100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 80, 75, 70, 60, 70, 71, 50, 55, 61]);
   const r = simularAdaptativo(s, R, SEM);
   confere("o candidato é a mínima nova (50, dia 16)", r.extremos[0]?.preco === 50 && dia(r.extremos[0].t) === 16, `${r.extremos[0]?.preco} dia ${dia(r.extremos[0]?.t ?? 0)}`);
-  confere("e compra no dia 18 (61 ≥ 60)", dia(r.marcas[0]?.t ?? 0) === 18, `dia ${dia(r.marcas[0]?.t ?? 0)}`);
+  const pe = r.estado.pendente;
+  confere("decidida no último dia (61 ≥ 60, dia 18): ordem pendente", r.marcas.length === 0 && pe?.tipo === "compra" && dia(pe.decidida) === 18, `${r.marcas.length} operação(ões), pendente ${pe?.tipo} dia ${dia(pe?.decidida ?? 0)}`);
+  confere("e a carteira não anda até a abertura chegar", r.estado.comprado === false && r.final === 10_000, `${r.estado.comprado} ${r.final}`);
 }
 
 console.log("\no fundo falso");
@@ -54,7 +60,7 @@ console.log("\no fundo falso");
   const s = serie([100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 50, 55, 61, 52, 49, 40, 48, 49]);
   const r = simularAdaptativo(s, R, SEM);
   const tipos = r.marcas.map((m) => `${m.tipo}@${dia(m.t)}`).join(" ");
-  confere("compra, fundo falso, compra", tipos === "compra@12 fundo falso@14 compra@16", tipos);
+  confere("compra, fundo falso, compra — cada uma na abertura seguinte", tipos === "compra@13 fundo falso@15 compra@17", tipos);
   confere("sobra um fundo só, o novo (40)", r.extremos.length === 1 && r.extremos[0].preco === 40, r.extremos.map((e) => e.preco).join(","));
   confere("e a contagem do topo parte dele", r.estado.ancora.preco === 40 && r.estado.procurando === "topo", `${r.estado.ancora.preco} ${r.estado.procurando}`);
 }
@@ -66,8 +72,12 @@ console.log("\no topo e o topo falso");
   const f = [...new Array(10).fill(100), 50, 55, 61, ...new Array(17).fill(100), 150, 200, 180, 160, 170, 210];
   const r = simularAdaptativo(serie(f), R, SEM);
   const tipos = r.marcas.map((m) => `${m.tipo}@${dia(m.t)}`).join(" ");
-  confere("compra, venda no −20%, topo falso", tipos === "compra@12 venda@33 topo falso@35", tipos);
-  confere("o topo marcado é a máxima desde a abertura (200)", r.marcas.length === 3 && r.estado.procurando === "topo", `${r.estado.procurando}`);
+  confere("compra, venda no −20%; o topo falso do último dia fica pendente", tipos === "compra@13 venda@34" && r.estado.pendente?.tipo === "topo falso", `${tipos} + ${r.estado.pendente?.tipo}`);
+  confere("e a busca já é a do topo de novo", r.estado.procurando === "topo", `${r.estado.procurando}`);
+  // A vendida que esse topo falso fecha: aberta na abertura de 34, fechada na abertura de 36.
+  const v = simularComVendida(serie([...f, 215]), R, { ...REGRAS_VENDIDA, custoLado: 0 }, () => 0, SEM);
+  const pv = v.pernas[0];
+  confere("a vendida fecha na abertura SEGUINTE ao topo falso (36, a 210)", pv !== undefined && dia(pv.de) === 34 && pv.ate !== null && dia(pv.ate) === 36 && pv.saida === 210, pv ? `de ${dia(pv.de)} a ${pv.ate === null ? "—" : dia(pv.ate)}, saída ${pv.saida}` : "nenhuma");
 }
 
 console.log("\nnão olha o futuro");
@@ -105,20 +115,22 @@ console.log("\na venda pelo primeiro sinal");
   const queda = simularAdaptativo(serie(f), { ...R, emaDias: 5, venda: "queda" }, SEM);
   const vp = primeiro.marcas.find((m) => m.tipo === "venda");
   const vq = queda.marcas.find((m) => m.tipo === "venda");
-  confere("\"primeiro\" vende no fechamento abaixo da EMA (dia 31)", vp !== undefined && dia(vp.t) === 31, vp ? `dia ${dia(vp.t)}` : "não vendeu");
-  confere("\"queda\" espera os 20% (160 → dia 33)", vq !== undefined && dia(vq.t) === 33, vq ? `dia ${dia(vq.t)}` : "não vendeu");
+  confere("\"primeiro\" decide no fechamento abaixo da EMA (31), sai no 32", vp !== undefined && dia(vp.decidida) === 31 && dia(vp.t) === 32, vp ? `decidida ${dia(vp.decidida)}, saiu ${dia(vp.t)}` : "não vendeu");
+  confere("\"queda\" espera os 20% (160 no 33, o último: pendente)", vq === undefined && queda.estado.pendente?.tipo === "venda" && dia(queda.estado.pendente.decidida) === 33, `pendente ${queda.estado.pendente?.tipo ?? "nenhuma"}`);
   // A compra pela média: dentro da janela, o primeiro fechamento acima da EMA compra, mesmo sem os 20%.
   const g = [...new Array(10).fill(100), 80, 70, 72, 80];
   const m = simularAdaptativo(serie(g), { ...R, emaDias: 3, compra: "media" }, SEM);
-  confere("compra \"media\" no 1º fechamento acima da EMA", m.marcas[0]?.tipo === "compra" && dia(m.marcas[0].t) === 13, m.marcas[0] ? `dia ${dia(m.marcas[0].t)}` : "nenhuma");
+  confere("compra \"media\" no 1º fechamento acima da EMA (13, pendente)", m.estado.pendente?.tipo === "compra" && dia(m.estado.pendente.decidida) === 13, `pendente ${m.estado.pendente?.tipo ?? "nenhuma"}`);
   const amb = simularAdaptativo(serie(g), { ...R, emaDias: 3, compra: "ambos" }, SEM);
   confere("\"ambos\" ainda espera os 20% (80 < 84)", amb.marcas.length === 0, String(amb.marcas.length));
 }
 
 console.log("\na média sozinha");
 {
-  const c = simularMedia(serie([10, 10, 10, 12, 13, 9, 8, 11]), 3, 0, SEM);
+  const c = simularMedia(serie([10, 10, 10, 12, 13, 9, 8, 11, 11]), 3, 0, SEM);
   confere("compra acima, vende abaixo, compra de novo: 3 operações", c.operacoes === 3, String(c.operacoes));
+  const d = simularMedia(serie([10, 10, 10, 12, 13, 9, 8, 11]), 3, 0, SEM);
+  confere("a decisão do último dia ainda não saiu: 2", d.operacoes === 2, String(d.operacoes));
 }
 
 console.log("\na vendida");
@@ -129,7 +141,7 @@ console.log("\na vendida");
   const sem = simularComVendida(serie(f), R, { ...V, alavancagem: 0 }, () => 0, SEM);
   const com = simularComVendida(serie(f), R, V, () => 0, SEM);
   const p = com.pernas[0];
-  confere("abre no fechamento da venda (dia 33, a 160)", p !== undefined && dia(p.de) === 33 && p.entrada === 160, p ? `dia ${dia(p.de)} a ${p.entrada}` : "nenhuma");
+  confere("abre na abertura seguinte à venda (dia 34, a 160)", p !== undefined && dia(p.de) === 34 && p.entrada === 160, p ? `dia ${dia(p.de)} a ${p.entrada}` : "nenhuma");
   confere("1x de 160 a 80 = +50% do patrimônio", Math.abs(com.final / sem.final - 1.5) < 1e-9, (com.final / sem.final).toFixed(4));
   const recebe = simularComVendida(serie(f), R, V, () => 0.001, SEM);
   confere("financiamento positivo: o vendido recebe", recebe.final > com.final, `${(recebe.final / com.final).toFixed(4)}`);
@@ -144,8 +156,10 @@ console.log("\na vendida");
   confere("o mesmo caminho a 1x não liquida", umx.pernas.every((x) => !x.liquidada) && umx.final > 0, umx.final.toFixed(0));
   // A compra fecha a vendida: fundo 80 e repique de 20% (dia 41+).
   const h = [...f, 80, 80, 80, 80, 97];
-  const fecha = simularComVendida(serie(h), R, V, () => 0, SEM);
-  confere("a compra do fundo fecha a vendida no mesmo fechamento", fecha.pernas[0]?.ate !== null && fecha.pernas[0].saida === 97, `saída ${fecha.pernas[0]?.saida}`);
+  const espera = simularComVendida(serie(h), R, V, () => 0, SEM);
+  confere("a compra decidida no último dia ainda não fechou a vendida", espera.pernas[0]?.ate === null, `ate ${espera.pernas[0]?.ate}`);
+  const fecha = simularComVendida(serie([...h, 100]), R, V, () => 0, SEM);
+  confere("e fecha na abertura seguinte, junto com a compra", fecha.pernas[0]?.ate !== null && fecha.pernas[0].saida === 97 && fecha.base.marcas.at(-1)?.t === fecha.pernas[0].ate, `saída ${fecha.pernas[0]?.saida}`);
   // O primeiro dia das cobranças é parcial (a Binance começa às 08h de 10/09/2019) e fica com a suposição.
   const fd = financiamentoDiario([{ t: 86_400_000 * 10 + 1000, r: 0.0005 }, { t: 86_400_000 * 11 + 1000, r: 0.0001 }, { t: 86_400_000 * 11 + 9000, r: 0.0002 }], -0.0003);
   confere("financiamento: soma das cobranças do dia", Math.abs(fd(86_400 * 11) - 0.0003) < 1e-12, String(fd(86_400 * 11)));
@@ -175,7 +189,23 @@ console.log("\nas datas fixas");
   });
   const lido = ag.map((a) => `${dia(a.t)}:${a.alvo.toFixed(2)}`).join(" ");
   confere("compra em 3 parcelas (8, 10, 12), a 1ª saindo do caixa", lido.startsWith("8:0.33 10:0.67 12:1.00"), lido);
-  confere("parcela antes de o fundo ser conhecido sai no dia em que é (25)", lido.endsWith("25:0.33 25:-0.33 25:-1.00"), lido);
+  confere("parcela antes de o fundo ser conhecido sai na abertura seguinte (26)", lido.endsWith("26:0.33 26:-0.33 26:-1.00"), lido);
+}
+
+console.log("\ncomo um trader de verdade");
+{
+  // A vela de hoje, aberta, não decide nada.
+  const velas = [0, 1, 2].map((i) => ({ time: T0 + i * DIA, open: 100, high: 100, low: 100, close: 100 }));
+  const fechados = diasDasVelas(velas, T0 + 2 * DIA + 3600);
+  confere("a vela do dia corrente sai; a de ontem, que fechou, fica", fechados.length === 2 && dia(fechados.at(-1)!.t) === 1, `${fechados.length} dias`);
+  confere("e às 00h do dia seguinte ela entra", diasDasVelas(velas, T0 + 3 * DIA).length === 3, String(diasDasVelas(velas, T0 + 3 * DIA).length));
+  // A abertura do dia seguinte salta de 84 para 95: a compra é a 95, não ao fechamento que a decidiu.
+  const s = serie([100, 90, 80, 70, 60, 50, 65, 66, 67, 68, 69, 70, 84, 90]);
+  s[13] = { ...s[13], abre: 95 };
+  const r = simularAdaptativo(s, R, SEM);
+  confere("o salto entre o fechamento e a abertura é do trader (95)", r.marcas[0]?.preco === 95, String(r.marcas[0]?.preco));
+  const e = simularExposicao(serie([100, 100, 100]).map((d, i) => (i === 1 ? { ...d, abre: 110 } : d)), [{ t: T0 + DIA, alvo: 1 }], () => 0, 0, T0);
+  confere("a agenda também sai na abertura (110)", e.operacoes[0]?.preco === 110, String(e.operacoes[0]?.preco));
 }
 
 console.log("\nlixo e queda");

@@ -46,6 +46,22 @@
  * A data de cada ciclo é a do extremo CONFIRMADO do anterior, e não a do
  * calendário: o erro de um ciclo não se soma ao do seguinte.
  *
+ * COMO UM TRADER DE VERDADE (03/12, a pedido: "não pode escolher uma entrada
+ * que já passou"). Duas regras valem em todas as funções daqui:
+ *
+ * - **só vela FECHADA decide** (`diasDasVelas` tira a do dia corrente). Até
+ *   03/12 a página entregava ao motor a vela de hoje, ainda aberta, como se
+ *   fosse um fechamento: às 18h42 UTC de 03/12 o "fechamento" era o preço
+ *   daquela hora, e uma compra ou venda podia aparecer e sumir no mesmo dia;
+ * - **a ordem decidida no fechamento sai na ABERTURA seguinte** (`abertura`).
+ *   O fechamento só é conhecido quando o dia acaba, e o primeiro preço que se
+ *   consegue depois dele é o da vela seguinte. Na Bitstamp, desde 2011, a
+ *   diferença entre um e outro tem mediana de 0,015%, mas p99 de 4,2% (e 43%
+ *   no pior dia, um buraco de 2011). A decisão do último dia fechado vira
+ *   ORDEM PENDENTE (`EstadoAtual.pendente`), não operação: a carteira não
+ *   anda até a abertura chegar. E tudo o que a carteira segura num dia — a
+ *   comprada e a vendida — foi decidido até o fechamento da véspera.
+ *
  * Unidades: `t` em SEGUNDOS desde 1970 (UTC), como as velas da Bitstamp;
  * preços em DÓLARES; `subidaConfirma`, `quedaConfirma` e `custo` são frações
  * (do PREÇO os dois primeiros, do VALOR negociado por lado o último); dias são
@@ -55,6 +71,12 @@
 export interface DiaBtc {
   /** Início do dia, em segundos desde 1970, UTC. */
   t: number;
+  /**
+   * O primeiro preço do dia: onde sai a ordem decidida no fechamento da
+   * véspera. Opcional para séries sem abertura; nelas vale o fechamento da
+   * véspera (`abertura`).
+   */
+  abre?: number;
   alta: number;
   baixa: number;
   fecho: number;
@@ -116,12 +138,19 @@ export interface RegrasCiclo {
  * depois de vê-la: essa venda deixa de ser fora da amostra. A média de 200 é
  * a convenção de mercado, não a melhor da grade (a de 50 dá US$ 52 mi).
  *
+ * Os números acima são de 24/11, com a ordem no fechamento que a decidia. Com
+ * a ordem na abertura seguinte (03/12, ver o topo do arquivo), refeitos sobre
+ * as velas até 02/12: a publicada US$ 47,8 mi → US$ 47,9 mi, com a vendida
+ * US$ 184,9 mi → US$ 184,3 mi, a 4ª de 64 da grade como antes. O BTC quase
+ * não salta entre um fechamento e a abertura seguinte; o que mudou foi o que a
+ * regra pode afirmar.
+ *
  * A CAPITULAÇÃO reprovou (03/12, no dia em que o BTC caiu 11,9% no fechamento
  * e a regra moveu o candidato para a mínima de US$ 50.713, sem confirmar).
  * Comprar também na queda brusca dentro da busca do fundo, 16 combinações
- * (10–25% em 1, 3, 7 e 14 dias, `npm run medir-ciclo`): de US$ 33,6 mi a
- * US$ 58,9 mi contra os US$ 47,8 mi da publicada, sem platô (20% em 7 dias
- * faz US$ 36,0 mi; 25%, US$ 58,9 mi). Todo ganho é UMA compra, a de 01/2015
+ * (10–25% em 1, 3, 7 e 14 dias, `npm run medir-ciclo`, já com a ordem na
+ * abertura seguinte): de US$ 34,2 mi a US$ 59,6 mi contra os US$ 47,9 mi da
+ * publicada, sem platô (20% em 7 dias faz US$ 36,2 mi; 25%, US$ 58,7 mi). Todo ganho é UMA compra, a de 01/2015
  * (US$ 171 contra US$ 211); de 2020 em diante nenhuma passa dos 36,8x da
  * publicada, e as de janela longa somam até 8 fundos falsos, a maioria em
  * 11/2026. A queda de hoje cabe no mesmo papel: é o candidato, e o fundo só
@@ -144,6 +173,18 @@ export const REGRAS_CICLO: RegrasCiclo = {
  * dia i usa os fechamentos até i. Semeada pela média simples dos primeiros
  * `n`; antes disso, NaN — e NaN não confirma nada (a comparação dá falso).
  */
+/**
+ * O preço em que sai, no dia `i`, a ordem decidida no fechamento anterior: a
+ * abertura dele; sem abertura lida, o último fechamento válido antes dele (o
+ * BTC negocia sem parar, e a mediana da diferença é 0,015%).
+ */
+export function abertura(dias: DiaBtc[], i: number): number {
+  const a = dias[i].abre;
+  if (a !== undefined && Number.isFinite(a) && a > 0) return a;
+  for (let k = i - 1; k >= 0; k--) if (Number.isFinite(dias[k].fecho) && dias[k].fecho > 0) return dias[k].fecho;
+  return dias[i].fecho;
+}
+
 export function emaDiaria(dias: DiaBtc[], n: number): number[] {
   const k = 2 / (n + 1);
   const saida: number[] = new Array(dias.length).fill(NaN);
@@ -183,9 +224,12 @@ const DIA = 86_400;
 export type TipoMarca = "compra" | "venda" | "fundo falso" | "topo falso";
 
 export interface Marca {
+  /** O dia em que a ordem SAIU (na abertura dele). */
   t: number;
+  /** O dia em cujo fechamento a ordem foi decidida — a véspera de `t`, salvo buraco na série. */
+  decidida: number;
   tipo: TipoMarca;
-  /** Preço do fechamento em que a carteira operou. */
+  /** O preço em que a carteira operou: a abertura de `t`. */
   preco: number;
   /** Patrimônio depois da operação, em dólares. */
   patrimonio: number;
@@ -222,6 +266,11 @@ export interface EstadoAtual {
   depois: number;
   /** A EMA do último dia, em dólares (NaN sem dias bastantes). */
   ema: number;
+  /**
+   * A ordem decidida no fechamento do último dia FECHADO, que ainda não saiu:
+   * sai na abertura seguinte, ao preço que ela tiver. Nula sem decisão nova.
+   */
+  pendente?: { tipo: TipoMarca; decidida: number; precoDecisao: number } | null;
 }
 
 export interface Resultado {
@@ -234,6 +283,10 @@ export interface Resultado {
    * O estado no fim de cada dia (o mesmo índice de `curva`): comprado, e — fora
    * dele — o topo CONFIRMADO de que a busca do fundo conta (nulo antes do
    * primeiro topo confirmado, quando a âncora ainda é a semente escolhida à mão).
+   *
+   * `comprado` é o que a carteira SEGUROU no dia (depois da ordem que saiu na
+   * abertura dele); `topo` é o estado DEPOIS das decisões do fechamento — o
+   * que vale para o dia seguinte. A vendida de um dia lê o `topo` da véspera.
    */
   dias?: { t: number; fecho: number; comprado: boolean; topo: number | null }[];
 }
@@ -256,27 +309,38 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
   let abre = semente.t + (regras.diasAteFundo - regras.antecedencia) * DIA;
   let candidato: { t: number; preco: number } | null = null;
 
-  const operar = (d: DiaBtc, tipo: TipoMarca, compra: boolean) => {
-    if (compra) {
-      btc = (caixa * (1 - regras.custo)) / d.fecho;
+  // A decisão do fechamento vira ordem; a ordem sai na abertura seguinte.
+  let pendente: { tipo: TipoMarca; compra: boolean; decidida: number; precoDecisao: number } | null = null;
+  const ordenar = (d: DiaBtc, tipo: TipoMarca, compra: boolean) => {
+    pendente = { tipo, compra, decidida: d.t, precoDecisao: d.fecho };
+  };
+  const executar = (i: number) => {
+    const o = pendente!;
+    pendente = null;
+    const p = abertura(dias, i);
+    if (o.compra) {
+      if (btc > 0) return;
+      btc = (caixa * (1 - regras.custo)) / p;
       caixa = 0;
     } else {
-      caixa = btc * d.fecho * (1 - regras.custo);
+      if (!(btc > 0)) return;
+      caixa = btc * p * (1 - regras.custo);
       btc = 0;
     }
-    marcas.push({ t: d.t, tipo, preco: d.fecho, patrimonio: caixa + btc * d.fecho });
+    marcas.push({ t: dias[i].t, decidida: o.decidida, tipo: o.tipo, preco: p, patrimonio: caixa + btc * p });
   };
 
   for (let i = 0; i < dias.length; i++) {
     const d = dias[i];
     if (d.t < semente.t || !Number.isFinite(d.fecho) || d.fecho <= 0) continue;
+    if (pendente) executar(i);
     const comprado = btc > 0;
 
     // O extremo confirmado foi desfeito: o fundo perdido com a carteira
     // comprada, ou o topo superado com ela vendida. A busca do mesmo extremo
     // recomeça HOJE — é o candidato andando para frente.
     if (ancora.tipo === "fundo" && procurando === "topo" && comprado && d.fecho < ancora.preco) {
-      operar(d, "fundo falso", false);
+      ordenar(d, "fundo falso", false);
       extremos.pop();
       const anterior = extremos.at(-1);
       ancora = anterior ? { t: anterior.t, preco: anterior.preco, tipo: "topo" } : { ...semente, tipo: "topo" };
@@ -284,7 +348,7 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
       abre = d.t;
       candidato = { t: d.t, preco: d.baixa };
     } else if (ancora.tipo === "topo" && procurando === "fundo" && !comprado && extremos.length > 0 && d.fecho > ancora.preco) {
-      operar(d, "topo falso", true);
+      ordenar(d, "topo falso", true);
       extremos.pop();
       const anterior = extremos.at(-1)!;
       ancora = { t: anterior.t, preco: anterior.preco, tipo: "fundo" };
@@ -304,7 +368,7 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
           brusca = pico > 0 && d.fecho <= pico * (1 - regras.capitulacao.queda);
         }
         if (brusca || (regras.compra === "subida" ? subiu : regras.compra === "media" ? acima : subiu && acima)) {
-          operar(d, "compra", true);
+          ordenar(d, "compra", true);
           extremos.push({
             tipo: "fundo",
             t: candidato.t,
@@ -323,7 +387,7 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
         const caiu = d.fecho <= candidato.preco * (1 - regras.quedaConfirma);
         const abaixo = d.fecho < ema[i];
         if (regras.venda === "queda" ? caiu : regras.venda === "media" ? abaixo : caiu || abaixo) {
-          if (btc > 0) operar(d, "venda", false);
+          if (btc > 0) ordenar(d, "venda", false);
           extremos.push({
             tipo: "topo",
             t: candidato.t,
@@ -340,7 +404,10 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
       }
     }
     curva.push({ t: d.t, patrimonio: caixa + btc * d.fecho });
-    linha.push({ t: d.t, fecho: d.fecho, comprado: btc > 0, topo: !(btc > 0) && procurando === "fundo" && ancora.tipo === "topo" && extremos.length > 0 ? ancora.t : null });
+    // O que a carteira vai segurar amanhã: a posição de hoje, ou a da ordem pendente.
+    const p = pendente as { compra: boolean } | null;
+    const amanhaComprado = p ? p.compra : btc > 0;
+    linha.push({ t: d.t, fecho: d.fecho, comprado: btc > 0, topo: !amanhaComprado && procurando === "fundo" && ancora.tipo === "topo" && extremos.length > 0 ? ancora.t : null });
   }
 
   const ultimo = dias.at(-1)!;
@@ -370,6 +437,7 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
         ? (aberta && candidato ? candidato.t : abre) + regras.diasAteTopo * DIA
         : abre + regras.antecedencia * DIA + regras.diasAteFundo * DIA,
     ema: emaHoje,
+    pendente: pendente ? { tipo: (pendente as { tipo: TipoMarca }).tipo, decidida: (pendente as { decidida: number }).decidida, precoDecisao: (pendente as { precoDecisao: number }).precoDecisao } : null,
   };
   return { marcas, extremos, curva, estado, final: caixa + btc * ultimo.fecho, dias: linha };
 }
@@ -386,17 +454,21 @@ export function simularCalendario(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
   const curva: Resultado["curva"] = [];
   let proxima = semente.t + regras.diasAteFundo * DIA;
   let compra = true;
-  for (const d of dias) {
+  // A data do calendário é conhecida com anos de antecedência: a ordem fica
+  // pronta para a abertura do dia, sem esperar fechamento nenhum.
+  for (let i = 0; i < dias.length; i++) {
+    const d = dias[i];
     if (d.t < semente.t || !Number.isFinite(d.fecho) || d.fecho <= 0) continue;
     if (d.t >= proxima) {
+      const p = abertura(dias, i);
       if (compra) {
-        btc = (caixa * (1 - regras.custo)) / d.fecho;
+        btc = (caixa * (1 - regras.custo)) / p;
         caixa = 0;
       } else {
-        caixa = btc * d.fecho * (1 - regras.custo);
+        caixa = btc * p * (1 - regras.custo);
         btc = 0;
       }
-      marcas.push({ t: d.t, tipo: compra ? "compra" : "venda", preco: d.fecho, patrimonio: caixa + btc * d.fecho });
+      marcas.push({ t: d.t, decidida: proxima, tipo: compra ? "compra" : "venda", preco: p, patrimonio: caixa + btc * p });
       proxima += (compra ? regras.diasAteTopo : regras.diasAteFundo) * DIA;
       compra = !compra;
     }
@@ -434,19 +506,23 @@ export function simularMedia(dias: DiaBtc[], n = REGRAS_CICLO.emaDias, custo = R
   let btc = 0;
   let operacoes = 0;
   const curva: Resultado["curva"] = [];
+  let querComprado = false;
   for (let i = 0; i < dias.length; i++) {
     const d = dias[i];
     if (d.t < semente.t || !Number.isFinite(d.fecho) || d.fecho <= 0) continue;
-    if (Number.isFinite(ema[i]) && d.fecho > ema[i] !== btc > 0) {
+    // A ordem de ontem sai na abertura de hoje.
+    if (querComprado !== btc > 0) {
+      const p = abertura(dias, i);
       if (btc > 0) {
-        caixa = btc * d.fecho * (1 - custo);
+        caixa = btc * p * (1 - custo);
         btc = 0;
       } else {
-        btc = (caixa * (1 - custo)) / d.fecho;
+        btc = (caixa * (1 - custo)) / p;
         caixa = 0;
       }
       operacoes++;
     }
+    if (Number.isFinite(ema[i])) querComprado = d.fecho > ema[i];
     curva.push({ t: d.t, patrimonio: caixa + btc * d.fecho });
   }
   return Object.assign(curva, { operacoes });
@@ -454,9 +530,10 @@ export function simularMedia(dias: DiaBtc[], n = REGRAS_CICLO.emaDias, custo = R
 
 /** Comprar na semente e não vender nunca: a régua que as duas precisam bater. */
 export function simularSegurar(dias: DiaBtc[], custo = REGRAS_CICLO.custo, semente = SEMENTE): Resultado["curva"] {
-  const primeiro = dias.find((d) => d.t >= semente.t && Number.isFinite(d.fecho) && d.fecho > 0);
-  if (!primeiro) return [];
-  const btc = (CAPITAL_INICIAL * (1 - custo)) / primeiro.fecho;
+  const i0 = dias.findIndex((d) => d.t >= semente.t && Number.isFinite(d.fecho) && d.fecho > 0);
+  if (i0 < 0) return [];
+  const primeiro = dias[i0];
+  const btc = (CAPITAL_INICIAL * (1 - custo)) / abertura(dias, i0);
   return dias.filter((d) => d.t >= primeiro.t && Number.isFinite(d.fecho) && d.fecho > 0).map((d) => ({ t: d.t, patrimonio: btc * d.fecho }));
 }
 
@@ -472,9 +549,13 @@ export function quedaMaxima(curva: { patrimonio: number }[]): number {
   return pior;
 }
 
-/** Os dias de velas da Bitstamp, no formato deste módulo. */
-export function diasDasVelas(velas: { time: number; high: number; low: number; close: number }[]): DiaBtc[] {
-  return velas.map((v) => ({ t: v.time, alta: v.high, baixa: v.low, fecho: v.close }));
+/**
+ * Os dias de velas da Bitstamp, no formato deste módulo — SÓ OS FECHADOS: a
+ * vela de hoje, ainda aberta, sai. `agora` em segundos; a página e os scripts
+ * passam o relógio, os testes passam o que quiserem.
+ */
+export function diasDasVelas(velas: { time: number; open?: number; high: number; low: number; close: number }[], agora = Date.now() / 1000): DiaBtc[] {
+  return velas.filter((v) => v.time + DIA <= agora).map((v) => ({ t: v.time, abre: v.open, alta: v.high, baixa: v.low, fecho: v.close }));
 }
 
 /** Os retornos de cada perna (compra → venda) do resultado, em fração. */
@@ -569,29 +650,34 @@ export function simularComVendida(
     aberta = null;
   };
 
+  const indice = new Map(dias.map((d, i) => [d.t, i]));
   for (let i = 0; i < linha.length; i++) {
     const l = linha[i];
     const d = porT.get(l.t);
-    // O dia de ontem para hoje: a vendida aberta anda com o preço e o financiamento.
+    // O que se segura HOJE foi decidido até o fechamento de ONTEM: a vendida lê
+    // o estado da véspera e sai (ou entra) na abertura de hoje.
+    const ontem = i > 0 ? linha[i - 1] : null;
+    const querVendida =
+      ontem !== null &&
+      !l.comprado &&
+      ontem.topo !== null &&
+      (vendida.modo === "urso" || l.t >= ontem.topo + vendida.inicioDias * DIA) &&
+      (!vendida.soAbaixoDaEma || ontem.fecho < (emaDe.get(ontem.t) ?? NaN));
+    const precoAbre = abertura(dias, indice.get(l.t)!);
+    if (aberta && !querVendida) fechar(l.t, precoAbre, false);
+    else if (!aberta && querVendida && fator > 0) {
+      const nocional = vendida.alavancagem; // sobre a margem 1
+      aberta = { de: l.t, entrada: precoAbre, margem: 1 - nocional * vendida.custoLado, qtd: nocional / precoAbre, fin: 0, pior: precoAbre };
+    }
+    // O dia: a vendida aberta paga ou recebe o financiamento e pode ser liquidada pela máxima.
     if (aberta) {
       const a: NonNullable<typeof aberta> = aberta;
       a.fin += a.qtd * l.fecho * taxaDia(l.t);
       a.pior = Math.max(a.pior, d?.alta ?? l.fecho);
       const nocionalPior = a.qtd * a.pior;
-      // Liquidação pela máxima do dia: a margem que sobraria no pior preço do dia.
       if (a.margem + a.qtd * (a.entrada - (d?.alta ?? l.fecho)) + a.fin < MANUTENCAO * nocionalPior) {
         fechar(l.t, d?.alta ?? l.fecho, true);
       }
-    }
-    const querVendida =
-      !l.comprado &&
-      l.topo !== null &&
-      (vendida.modo === "urso" || l.t >= l.topo + vendida.inicioDias * DIA) &&
-      (!vendida.soAbaixoDaEma || l.fecho < (emaDe.get(l.t) ?? NaN));
-    if (aberta && !querVendida) fechar(l.t, l.fecho, false);
-    else if (!aberta && querVendida && fator > 0) {
-      const nocional = vendida.alavancagem; // sobre a margem 1
-      aberta = { de: l.t, entrada: l.fecho, margem: 1 - nocional * vendida.custoLado, qtd: nocional / l.fecho, fin: 0, pior: l.fecho };
     }
     // O patrimônio do dia: a base escalada pelo que as vendidas fizeram, mais a aberta marcada.
     let marcaAberta = 1;
@@ -629,8 +715,8 @@ export function financiamentoDiario(cobrancas: { t: number; r: number }[], antes
  * comprando perto do fundo e vendendo perto do topo, quanto daria?".
  *
  * Uma agenda de datas com a exposição desejada em cada uma — +1 todo em BTC, 0
- * em caixa, −1 vendido 1x no perpétuo —, e a carteira se ajusta a ela no
- * fechamento do primeiro dia na data ou depois dela. Entre duas datas as
+ * em caixa, −1 vendido 1x no perpétuo —, e a carteira se ajusta a ela na
+ * ABERTURA do primeiro dia na data ou depois dela. Entre duas datas as
  * UNIDADES ficam paradas (nada de rebalancear todo dia, que ninguém faz): a
  * conta é caixa + BTC × preço − vendido × preço, e o vendido recebe o
  * financiamento `taxaDia` sobre o nocional. Liquida, como na vendida, quando o
@@ -653,19 +739,12 @@ export function simularExposicao(
   const curva: Resultado["curva"] = [];
   const operacoes: Ordem[] = [];
   let alvoAtual = 0;
-  for (const d of dias) {
+  for (let i = 0; i < dias.length; i++) {
+    const d = dias[i];
     if (d.t < inicio || !Number.isFinite(d.fecho) || d.fecho <= 0) continue;
-    const p = d.fecho;
-    if (vendido > 0) {
-      caixa += vendido * p * taxaDia(d.t);
-      // A liquidação pela máxima do dia, como em `simularComVendida`.
-      const pior = Math.max(p, d.alta);
-      if (caixa + comprado * pior - vendido * pior < 0.005 * vendido * pior) {
-        caixa = 0;
-        comprado = 0;
-        vendido = 0;
-      }
-    }
+    // A ordem sai na ABERTURA: a data da agenda é o dia em que ela já pode ser
+    // dada (a de uma decisão de fechamento é o dia seguinte a ela).
+    const p = abertura(dias, i);
     // Várias datas vencidas no mesmo dia (a agenda começa antes da moeda existir,
     // ou três parcelas que esperavam o extremo ser conhecido) valem como UMA
     // ordem, a da última: ninguém compra, vende e recompra no mesmo fechamento.
@@ -701,14 +780,24 @@ export function simularExposicao(
       vendido = novoVendido;
       alvoAtual = alvo;
     }
-    curva.push({ t: d.t, patrimonio: Math.max(0, caixa + comprado * p - vendido * p) });
+    if (vendido > 0) {
+      caixa += vendido * d.fecho * taxaDia(d.t);
+      // A liquidação pela máxima do dia, como em `simularComVendida`.
+      const pior = Math.max(d.fecho, d.alta);
+      if (caixa + comprado * pior - vendido * pior < 0.005 * vendido * pior) {
+        caixa = 0;
+        comprado = 0;
+        vendido = 0;
+      }
+    }
+    curva.push({ t: d.t, patrimonio: Math.max(0, caixa + comprado * d.fecho - vendido * d.fecho) });
   }
   return { curva, final: curva.at(-1)?.patrimonio ?? NaN, operacoes };
 }
 
 /**
  * Uma ordem da carteira, para a tela mostrar como ela seria dada na corretora:
- * a data e o preço do fechamento em que saiu, o que mudou nas unidades e o
+ * a data e o preço da abertura em que saiu, o que mudou nas unidades e o
  * patrimônio depois. `de` e `alvo` em fração do PATRIMÔNIO (−1 a +1);
  * quantidades em UNIDADES da moeda; `custo` e `patrimonio`, DÓLARES.
  */
@@ -730,7 +819,8 @@ export interface Ordem {
  * perpétuo, 0 caixa —, como agenda para `simularExposicao`. É o que permite
  * aplicar as datas do BTC a outra moeda, ou montar o livro de ordens: as
  * mesmas decisões, contadas em unidades. `soComprada` troca a vendida por
- * caixa (a carteira só à vista).
+ * caixa (a carteira só à vista). A data de cada mudança é a do dia em que a
+ * posição passou a ser segurada — a abertura seguinte à decisão.
  */
 export function agendaDaPublicada(r: ReturnType<typeof simularComVendida>, soComprada = false): { t: number; alvo: number }[] {
   const ultimo = r.base.dias?.at(-1)?.t ?? -Infinity;
@@ -748,7 +838,7 @@ export function agendaDaPublicada(r: ReturnType<typeof simularComVendida>, soCom
 
 /**
  * A agenda das datas fixas. `ancoras` são os extremos de que cada contagem parte
- * (com o dia em que ele PASSOU A SER CONHECIDO), e cada um marca o seguinte:
+ * (com o dia em cujo FECHAMENTO ele passou a ser conhecido), e cada um marca o seguinte:
  * topo + `ateFundo` dias é a data de compra, fundo + `ateTopo` a de venda. A
  * troca é feita em `parcelas` iguais, espalhadas de −`faixa` a +`faixa` dias da
  * data; parcela que cairia antes de o extremo ser conhecido sai no dia em que
@@ -772,7 +862,8 @@ export function agendaDasDatas(
     const ate = compra ? 1 : o.vendida ? -1 : 0;
     for (let k = 1; k <= o.parcelas; k++) {
       const desvio = o.parcelas === 1 ? 0 : -o.faixa + (2 * o.faixa * (k - 1)) / (o.parcelas - 1);
-      agenda.push({ t: Math.max(a.conhecidoEm, centro + desvio * DIA), alvo: de + ((ate - de) * k) / o.parcelas });
+      // O extremo é conhecido no FECHAMENTO de `conhecidoEm`: a parcela sai, no mais cedo, na abertura seguinte.
+      agenda.push({ t: Math.max(a.conhecidoEm + DIA, centro + desvio * DIA), alvo: de + ((ate - de) * k) / o.parcelas });
     }
   }
   return agenda;
