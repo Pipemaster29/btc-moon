@@ -140,6 +140,22 @@ for (const n of [50, 100, 150, 250, 300]) {
   const r = simularAdaptativo(dias, { ...REGRAS_CICLO, emaDias: n });
   linhaMedia(`calendário: a publicada com EMA ${n}`, r.curva, r.marcas.length);
 }
+// A capitulação (03/12, "uma queda muito brusca"): a publicada comprando
+// também na queda brusca dentro da busca do fundo. Desligada: reprovou.
+const capitulacao: { queda: number; janela: number; final: number; antes2020: number; desde2020: number; fundosFalsos: number }[] = [];
+for (const janela of [1, 3, 7, 14])
+  for (const queda of [0.1, 0.15, 0.2, 0.25]) {
+    const r = simularAdaptativo(dias, { ...REGRAS_CICLO, capitulacao: { queda, janela } });
+    const [a, b] = metades(r.curva);
+    capitulacao.push({ queda, janela, final: r.final, antes2020: a, desde2020: b, fundosFalsos: r.marcas.filter((m) => m.tipo === "fundo falso").length });
+  }
+{
+  const [a, b] = metades(adapt.curva);
+  console.log(`\na capitulação (a publicada: ${usd(adapt.final)}, ${a.toFixed(0)}x e ${b.toFixed(1)}x)`);
+  for (const c of capitulacao)
+    console.log(`  queda ${(c.queda * 100).toFixed(0).padStart(2)}% em ${String(c.janela).padStart(2)} d  ${usd(c.final).padStart(16)}  ${c.antes2020.toFixed(0).padStart(4)}x  ${c.desde2020.toFixed(1).padStart(5)}x  fundos falsos ${c.fundosFalsos}`);
+}
+
 console.log("\nas médias (US$ 10 mil em 30/11/2013; metades cortadas em 01/01/2020)");
 for (const m of medias)
   console.log(
@@ -301,6 +317,7 @@ writeFileSync(
       calendario: { final: cal.final, quedaMaxima: quedaMaxima(cal.curva), marcas: cal.marcas },
       segurar: { final: finalSegurar, quedaMaxima: quedaMaxima(segurar) },
       medias,
+      capitulacao,
       datas: { mediaFundo: MEDIA_FUNDO, mediaTopo: MEDIA_TOPO, desce: DESCE, sobe: SOBE, linhas: datas, operacoes: datasHoje.operacoes, final: datasHoje.final },
       vendida: { regras: REGRAS_VENDIDA, linhas: vendidas, pernas: publicada.pernas, grade: vendidaGrade, final: publicada.final },
       grade: { variacoes: grade.length, posicao, mediana, pior: finais[0], melhor: finais.at(-1), batemSegurar: bate, celulas: grade },

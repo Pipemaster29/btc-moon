@@ -85,6 +85,13 @@ export interface RegrasCiclo {
    * abaixo da EMA ("media") ou o PRIMEIRO dos dois.
    */
   venda: "queda" | "media" | "primeiro";
+  /**
+   * A CAPITULAÇÃO (03/12, a pedido: "uma queda muito brusca" como fundo):
+   * dentro da busca do fundo, compra também quando o fechamento fica `queda`
+   * (fração do PREÇO) abaixo do maior fechamento dos `janela` dias anteriores.
+   * DESLIGADA na publicada: reprovou (ver `REGRAS_CICLO`).
+   */
+  capitulacao?: { queda: number; janela: number };
 }
 
 /**
@@ -108,6 +115,17 @@ export interface RegrasCiclo {
  * 22/10/2025 contra US$ 92.102 em 17/11/2025), e a regra foi escolhida
  * depois de vê-la: essa venda deixa de ser fora da amostra. A média de 200 é
  * a convenção de mercado, não a melhor da grade (a de 50 dá US$ 52 mi).
+ *
+ * A CAPITULAÇÃO reprovou (03/12, no dia em que o BTC caiu 11,9% no fechamento
+ * e a regra moveu o candidato para a mínima de US$ 50.713, sem confirmar).
+ * Comprar também na queda brusca dentro da busca do fundo, 16 combinações
+ * (10–25% em 1, 3, 7 e 14 dias, `npm run medir-ciclo`): de US$ 33,6 mi a
+ * US$ 58,9 mi contra os US$ 47,8 mi da publicada, sem platô (20% em 7 dias
+ * faz US$ 36,0 mi; 25%, US$ 58,9 mi). Todo ganho é UMA compra, a de 01/2015
+ * (US$ 171 contra US$ 211); de 2020 em diante nenhuma passa dos 36,8x da
+ * publicada, e as de janela longa somam até 8 fundos falsos, a maioria em
+ * 11/2026. A queda de hoje cabe no mesmo papel: é o candidato, e o fundo só
+ * vale quando o preço SAI dele.
  */
 export const REGRAS_CICLO: RegrasCiclo = {
   diasAteFundo: 364,
@@ -278,7 +296,14 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
         if (!candidato || d.baixa < candidato.preco) candidato = { t: d.t, preco: d.baixa };
         const subiu = d.fecho >= candidato.preco * (1 + regras.subidaConfirma);
         const acima = d.fecho > ema[i];
-        if (regras.compra === "subida" ? subiu : regras.compra === "media" ? acima : subiu && acima) {
+        let brusca = false;
+        if (regras.capitulacao) {
+          // Laço e não `Math.max(...)`: a armadilha nº 9.
+          let pico = 0;
+          for (let k = Math.max(0, i - regras.capitulacao.janela); k < i; k++) if (dias[k].fecho > pico) pico = dias[k].fecho;
+          brusca = pico > 0 && d.fecho <= pico * (1 - regras.capitulacao.queda);
+        }
+        if (brusca || (regras.compra === "subida" ? subiu : regras.compra === "media" ? acima : subiu && acima)) {
           operar(d, "compra", true);
           extremos.push({
             tipo: "fundo",
