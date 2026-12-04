@@ -532,6 +532,7 @@ deles e as posições dos robôs no fim de tudo.
 | `components/vivo.ts` | a assinatura única da página: WebSocket da Binance para preço, essa rota para financiamento e como reserva |
 | `components/Abas.tsx` | a barra das abas do site (`AbasDoSite`, `ABAS_DO_SITE`) e o seletor de partes de uma aba (`SubAbas`) |
 | `components/Pagina.tsx` | a moldura de toda aba: largura, respiro, cabeçalho e o índice de âncoras |
+| `lib/tema.ts`, `components/Tema.tsx` | o tema escolhido (04/12, a pedido: "trocar branco ou escuro o fundo e as paletas"): claro, escuro ou automático (o do aparelho, o padrão), guardado no `localStorage`. O escuro é a classe `dark` no `<html>`, posta pelo script do `<head>` (`SCRIPT_DO_TEMA`) antes de pintar; o botão com menu mora na barra de cima (`BotaoDoTema`), e quem pinta cor por JavaScript lê `useEscuro` |
 | `components/robosVivo.ts` | os robôs marcados agora (`useRobosMarcados`) e o fundo ao vivo (`fundoVivoDe`), para o ao vivo e a mesa dizerem o mesmo patrimônio |
 | `components/robosFormato.ts` | cor, nome curto e formatos de número dos robôs, iguais nas três partes da aba |
 | `components/RobosAoVivo.tsx`, `RobosMedidos.tsx`, `MesaAoVivo.tsx` | as três partes da aba Robôs; `MesaRobos.tsx` é a mesa em si |
@@ -1267,6 +1268,7 @@ Exemplo do tom (de `lib/motor.ts`):
 - Em texto JSX, aspas literais (“ ”) e não `&ldquo;`: com a entidade no mesmo
   texto, o compilador desta versão come o espaço logo depois de uma expressão
   ("blocos de 20dias", visto no HTML servido em 10/10).
+- **O escuro é a classe `dark` no `<html>`, não o aparelho** (`lib/tema.ts`, `@custom-variant` em `app/globals.css`). Cor pintada por JavaScript (canvas) lê `useEscuro` de `components/Tema.tsx`, nunca `prefers-color-scheme`, e troca por `applyOptions` no gráfico que já existe: refazer o gráfico do `PriceChart` na troca perdia as velas.
 - Cores de gráfico e painel: use a skill `dataviz`. Há um validador de paleta, e
   cores já reprovaram nele (`#F0B90B` falha contraste no claro: 1,73:1).
 - Mensagem de commit: título curto no imperativo, corpo explicando **o que foi

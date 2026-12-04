@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CandlestickSeries,
   HistogramSeries,
@@ -16,6 +16,7 @@ import {
 } from "lightweight-charts";
 import type { Candle, Timeframe } from "@/lib/bitstamp";
 import { useLivePrice } from "./LivePriceProvider";
+import { useEscuro } from "./Tema";
 import {
   EVENT_KIND_COLOR,
   MARKET_EVENTS,
@@ -75,19 +76,6 @@ const TIMEFRAME_SECONDS: Record<Timeframe, number> = {
   "1w": 604800,
 };
 
-const DARK_QUERY = "(prefers-color-scheme: dark)";
-
-function useIsDark(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const query = window.matchMedia(DARK_QUERY);
-      query.addEventListener("change", onChange);
-      return () => query.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia(DARK_QUERY).matches,
-    () => true,
-  );
-}
 
 export default function PriceChart({ ciclo = [] }: { ciclo?: MarcaCiclo[] }) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -114,7 +102,8 @@ export default function PriceChart({ ciclo = [] }: { ciclo?: MarcaCiclo[] }) {
   const error = failure?.tf === timeframe ? failure.message : null;
   const loading = !error && loaded?.tf !== timeframe;
 
-  const isDark = useIsDark();
+  // O tema escolhido (`lib/tema.ts`), e não o do aparelho: o canvas não lê o `dark:` do CSS.
+  const isDark = useEscuro();
   const { tick } = useLivePrice();
 
   // A vela em formação vive fora do React: ela muda a cada tick e só o
@@ -140,27 +129,20 @@ export default function PriceChart({ ciclo = [] }: { ciclo?: MarcaCiclo[] }) {
     return () => controller.abort();
   }, [timeframe]);
 
-  // Criação do gráfico — uma vez, e refeita só quando o tema muda.
+  // Criação do gráfico — UMA vez. As cores do tema entram no efeito de baixo,
+  // por `applyOptions`. Até 04/12 o gráfico era refeito a cada troca de tema, e
+  // o efeito que põe as velas só roda quando elas mudam: o gráfico novo ficava
+  // com a vela ao vivo e nada mais. Com o botão de tema, isso era toda troca.
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
-    const textColor = isDark ? "#B7BDC6" : "#4B5563";
-    const gridColor = isDark ? "#1F2329" : "#E5E7EB";
-
     const chart = createChart(container, {
       layout: {
         background: { color: "transparent" },
-        textColor,
         attributionLogo: false,
       },
-      grid: {
-        vertLines: { color: gridColor },
-        horzLines: { color: gridColor },
-      },
-      rightPriceScale: { borderColor: gridColor },
       timeScale: {
-        borderColor: gridColor,
         timeVisible: true,
         // Sem isto o fitContent não consegue comprimir as ~5.500 velas
         // diárias desde 2011: o espaçamento mínimo padrão exigiria uma tela
@@ -211,6 +193,18 @@ export default function PriceChart({ ciclo = [] }: { ciclo?: MarcaCiclo[] }) {
       volumeSeriesRef.current = null;
       markersRef.current = null;
     };
+  }, []);
+
+  // As cores do tema, no gráfico que já existe: as velas, a escala e o zoom ficam.
+  useEffect(() => {
+    const textColor = isDark ? "#B7BDC6" : "#4B5563";
+    const gridColor = isDark ? "#1F2329" : "#E5E7EB";
+    chartRef.current?.applyOptions({
+      layout: { textColor },
+      grid: { vertLines: { color: gridColor }, horzLines: { color: gridColor } },
+      rightPriceScale: { borderColor: gridColor },
+      timeScale: { borderColor: gridColor },
+    });
   }, [isDark]);
 
   // Alimenta as séries com os candles carregados.
