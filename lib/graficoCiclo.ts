@@ -70,6 +70,8 @@ export interface DiaZoom {
   /** O nível que disparava a regra no dia. */
   nivel: number | null;
   procura: "fundo" | "topo" | null;
+  /** O CVDD no fechamento do dia (`lib/sinaisDoFundo.ts`), nulo sem leitura. */
+  cv: number | null;
   /** 1 comprado, −1 vendido, 0 em caixa — o que a carteira segurou no dia. */
   pos: 1 | 0 | -1;
 }
@@ -133,6 +135,7 @@ export function montarGraficoCiclo(
   r: { base: Resultado; pernas: PernaVendida[] },
   zona: EntradaZona[][] = [],
   regras = REGRAS_CICLO,
+  cvdd?: Map<number, number>,
 ): GraficoCiclo {
   const base = r.base;
   const linha = base.dias ?? [];
@@ -213,6 +216,7 @@ export function montarGraficoCiclo(
         ref: arredOuNulo(l?.ref),
         nivel: arredOuNulo(l?.nivel),
         procura: l?.procura ?? null,
+        cv: arredOuNulo(cvdd?.get(d.t)),
         pos: pos.get(d.t) ?? 0,
       });
     }

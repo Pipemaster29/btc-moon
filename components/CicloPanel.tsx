@@ -5,6 +5,7 @@
  */
 import CurvaCiclo, { type SerieCiclo } from "./CurvaCiclo";
 import GraficoCiclo from "./GraficoCiclo";
+import type { SinaisMedidos } from "./CvddPanel";
 import type { GraficoCiclo as DadosDoGrafico } from "@/lib/graficoCiclo";
 import type { EntradaZona, Extremo, GatilhoZona, Marca, Ordem, PernaVendida, RegrasZona, Resultado, ZonaAgora } from "@/lib/cicloBtc";
 
@@ -58,12 +59,15 @@ export interface MedicaoCiclo {
       ciclos: { fundoDoAno: number; aberto: boolean; zonaAbre: number; entrada: EntradaZona | null; fundo: { t: number; preco: number }; piorDepois: number | null; compraPublicada: { t: number; preco: number } | null; aVista: number; comVendida: number }[];
     }[];
     grade: { variacoes: number; resumo: { fundoDoAno: number; aberto: boolean; variantes: number; ganham: number; perdem: number; mediana: number; pior: number; melhor: number }[]; semPerder: number; semPerderNem2026: number };
+    /** A Emenda 6: CVDD, volume de capitulação e percentil, numa grade à parte. */
+    sinais?: SinaisMedidos;
   };
 }
 
 /** A zona dos 364 dias ao vivo: o medo de hoje e, por regra, o que ela fez e o que está no livro. */
 export interface ZonaAoVivo {
-  medoHoje: { dia: string; valor: number };
+  /** Nulo quando a alternative.me não respondeu. */
+  medoHoje: { dia: string; valor: number } | null;
   linhas: { nome: string; agora: ZonaAgora | null }[];
 }
 
@@ -109,7 +113,10 @@ export default function CicloPanel({
   ultimoDia,
   zona,
   grafico,
+  cvdd,
 }: {
+  /** O painel do CVDD (`CvddPanel`), montado pela página — vem antes da zona, que o usa. */
+  cvdd?: React.ReactNode;
   /** O mapa das operações e o zoom de cada uma (`montarGraficoCiclo`). */
   grafico?: DadosDoGrafico | null;
   /** A zona dos 364 dias ao vivo (nulo sem o índice de medo). */
@@ -390,6 +397,8 @@ export default function CicloPanel({
 
       {medicao?.naVela && <NaVela m={medicao.naVela} />}
 
+      {cvdd}
+
       {medicao?.zona && <ZonaDoFundo m={medicao.zona} aoVivo={zona ?? null} precoAgora={precoAgora} parada={e.parada?.nivel ?? null} />}
 
       {/* As datas fixas pela média dos ciclos. */}
@@ -589,6 +598,9 @@ const NOME_GATILHO: Record<GatilhoZona, string> = {
   queda: "queda de 10% no dia",
   longe: "30% abaixo da EMA 200",
   rompe: "EMA 200 rompida",
+  cvdd: "perto do CVDD",
+  volume: "volume de capitulação",
+  percentil: "percentil baixo",
 };
 
 /** A zona dos 364 dias: o pedido de 04/12, medido, e o que cada gatilho diz agora. */
@@ -601,7 +613,7 @@ function ZonaDoFundo({ m, aoVivo, precoAgora, parada }: { m: NonNullable<Medicao
   const r2026 = r(2026);
   return (
     <div className="flex flex-col gap-2">
-      <h3 className="font-semibold text-sm">Entrar antes, na zona dos 364 dias: medo, notícia ruim e EMA 200</h3>
+      <h3 className="font-semibold text-sm">Entrar antes, na zona dos 364 dias: medo, notícia ruim, EMA 200 e CVDD</h3>
       <p className="text-xs text-black/55 dark:text-white/55 max-w-3xl">
         O pedido de 04/12: perto da data do fundo, comprar dentro da vela quando aparecer medo extremo, uma notícia ruim ou a EMA 200 — ou tudo
         junto —, esperar se nada aparecer, e não precisar acertar o fundo, só chegar perto. A zona abre em topo + 364 dias e fica aberta até a
@@ -609,16 +621,19 @@ function ZonaDoFundo({ m, aoVivo, precoAgora, parada }: { m: NonNullable<Medicao
         alternative.me, sem chave, que sai às 00h UTC) compra na abertura; a <b>queda de 10% no dia</b> é uma compra limitada 10% abaixo do
         fechamento anterior; <b>30% abaixo da EMA 200</b>, uma limitada lá; e a <b>EMA 200 rompida</b>, uma compra parada nela. A notícia ruim em si
         não dá para medir no passado sem escolher depois quais notícias contam — a queda brusca e o medo são o que ela deixa no preço e no
-        humor do mercado. Comprado, segura até a regra publicada confirmar o fundo; daí em diante as duas são a mesma.
+        humor do mercado. Em 04/12 entraram os três do post da capitulação (Emenda 6): o <b>CVDD</b>, uma limitada no CVDD da véspera + 10%;
+        o <b>volume de capitulação</b>, 5 vezes a média de 30 dias na véspera, na abertura; e o <b>percentil 2 da lei de potência</b>, uma
+        limitada no preço desse percentil. Comprado, segura até a regra publicada confirmar o fundo; daí em diante as duas são a mesma.
       </p>
       <p className="text-sm rounded-lg bg-black/[0.03] dark:bg-white/[0.04] px-3 py-2">
-        <b>Medido, não melhora a regra.</b> Em {m.grade.variacoes} variações (os gatilhos sozinhos e juntos, a zona abrindo 0, 15 ou 30 dias antes),
+        <b>Medido, o medo, a queda e a EMA 200 não melhoram a regra.</b> Em {m.grade.variacoes} variações (os gatilhos sozinhos e juntos, a zona abrindo 0, 15 ou 30 dias antes),
         contra a compra parada da regra: no fundo de 2015, {r2015?.perdem} perdem e {r2015?.ganham} ganham (sem índice de medo, que começa em 2018);
         em 2018, {r2018?.perdem} perdem e {r2018?.ganham} ganham; em 2022, {r2022?.ganham} ganham e {r2022?.perdem} perdem; e no de agora, ainda
         aberto, {r2026?.perdem} perdem e {r2026?.ganham} ganham. Quando ganha, é a data, não o gatilho: em 2018 a zona abriu um dia depois do
         fundo e em 2022 sete dias antes — qualquer compra ali ganhava. Em 2015 o fundo veio 46 dias depois da data, e em 2026 a data passou a
         US$ 80 mil: o medo extremo comprou a US$ 68 mil em 14/11, e o preço foi a US$ 50 mil.
       </p>
+      {m.sinais && <SinaisDaEmenda6 s={m.sinais} />}
       <div className="overflow-x-auto">
         <table className="w-full min-w-[760px] text-sm">
           <thead>
@@ -684,9 +699,16 @@ function ZonaDoFundo({ m, aoVivo, precoAgora, parada }: { m: NonNullable<Medicao
         <div className="rounded-lg border border-black/10 dark:border-white/10 p-3 text-sm flex flex-col gap-2">
           <p className="text-[10px] tracking-widest uppercase text-black/45 dark:text-white/45">A zona agora</p>
           <p className="text-xs text-black/55 dark:text-white/55">
-            Índice de medo e ganância de {new Date(`${aoVivo.medoHoje.dia}T00:00:00Z`).toLocaleDateString("pt-BR", { timeZone: "UTC" })}:{" "}
-            <b>{aoVivo.medoHoje.valor}</b>
-            {aoVivo.medoHoje.valor <= 24 ? " (medo extremo)" : ""}. A regra publicada tem a compra parada a {parada ? usd(parada) : "—"}.
+            {aoVivo.medoHoje ? (
+              <>
+                Índice de medo e ganância de {new Date(`${aoVivo.medoHoje.dia}T00:00:00Z`).toLocaleDateString("pt-BR", { timeZone: "UTC" })}:{" "}
+                <b>{aoVivo.medoHoje.valor}</b>
+                {aoVivo.medoHoje.valor <= 24 ? " (medo extremo)" : ""}.
+              </>
+            ) : (
+              "O índice de medo não respondeu agora: os gatilhos de medo ficam sem leitura."
+            )}{" "}
+            A regra publicada tem a compra parada a {parada ? usd(parada) : "—"}.
           </p>
           <ul className="flex flex-col gap-1.5 list-disc pl-5">
             {aoVivo.linhas.map((l) => (
@@ -713,8 +735,10 @@ function ZonaDoFundo({ m, aoVivo, precoAgora, parada }: { m: NonNullable<Medicao
                       .map((o) =>
                         o.gatilho === "medo"
                           ? `medo de ontem ${o.medo ?? "sem leitura"}${o.dispara ? ", compra na abertura" : ""}`
+                          : o.gatilho === "volume"
+                            ? `volume de ontem ${o.multiplo !== undefined ? `${o.multiplo.toLocaleString("pt-BR", { maximumFractionDigits: 1 })}x a média` : "sem leitura"}${o.dispara ? ", compra na abertura" : ""}`
                           : o.nivel === null
-                            ? `${NOME_GATILHO[o.gatilho]}: sem ordem (o preço já está acima da EMA)`
+                            ? `${NOME_GATILHO[o.gatilho]}: ${o.gatilho === "rompe" ? "sem ordem (o preço já está acima da EMA)" : "sem leitura"}`
                             : `${o.tipo === "limitada" ? "limitada" : "parada"} a ${usd(o.nivel)} (${NOME_GATILHO[o.gatilho]})${o.ultimo ? `, disparou por último em ${data(o.ultimo.t)}` : ""}`,
                       )
                       .join("; ")}
@@ -727,10 +751,29 @@ function ZonaDoFundo({ m, aoVivo, precoAgora, parada }: { m: NonNullable<Medicao
           <p className="text-xs text-black/50 dark:text-white/50">
             O que isso diz sobre “estamos perto do fundo”: a compra parada da regra só sai 20% acima da menor mínima, então quem comprou pela
             zona perto de US$ 51–53 mil ganha dela se o BTC não for muito abaixo de US$ 43 mil antes de virar — e perde se for. O padrão não
-            sabe qual dos dois; nos três fundos anteriores, a zona não ganhou de forma que dê para separar da sorte da data.
+            sabe qual dos dois; nos três fundos anteriores, só o CVDD ganhou de forma que não é só a sorte da data — e isso em um fundo, o de 2015.
           </p>
         </div>
       )}
+    </div>
+  );
+}
+
+/** A grade da Emenda 6 numa linha por família: quantas variações passam no critério escrito antes de medir. */
+function SinaisDaEmenda6({ s }: { s: SinaisMedidos }) {
+  const cvdd = s.grade.porFamilia.find((f) => f.familia === "cvdd");
+  return (
+    <div className="text-sm rounded-lg bg-black/[0.03] dark:bg-white/[0.04] px-3 py-2 flex flex-col gap-1">
+      <p>
+        <b>O CVDD é o primeiro gatilho que passa.</b> Critério escrito antes de medir: não perder da compra parada em nenhum dos três fundos
+        fechados, ganhar em pelo menos um, e os vizinhos da grade também passarem. Das {cvdd?.variacoes} variações do CVDD (de 3% a 20% acima
+        dele, a zona abrindo 0, 15 ou 30 dias antes), {cvdd?.passam} passam e {cvdd?.comPlato} com os vizinhos — a de 10% é a nomeada, e o painel
+        do CVDD logo acima mostra as compras dela. O mérito próprio dela está em 2015 e agora, quando esperou; em 2018 e 2022 comprou no primeiro
+        dia da zona, como o medo.
+      </p>
+      <p className="text-xs text-black/55 dark:text-white/55">
+        {s.grade.porFamilia.map((f) => `${f.familia}: ${f.passam} de ${f.variacoes} passam`).join(" · ")}
+      </p>
     </div>
   );
 }

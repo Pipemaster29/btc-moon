@@ -25,6 +25,12 @@
  * régua e não série, e tem legenda e tooltip. A identidade não depende da cor:
  * o triângulo para cima é compra e para baixo é venda, e cada um tem número.
  * O texto usa as tintas de texto, nunca a cor da série.
+ *
+ * O CVDD (04/12) é o aqua (slot 3, #1baf7a / #199e70), só no zoom e só quando
+ * passa perto das velas. Com o azul e o laranja, passa as checagens: ΔE 9,2 de
+ * daltonismo contra o laranja no claro, 9,4 no escuro. No claro fica a 2,8:1
+ * da superfície (o validador avisa), e por isso tem rótulo na ponta, legenda e
+ * tooltip.
  */
 
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -32,7 +38,7 @@ import type { DiaZoom, GraficoCiclo as Grafico, OperacaoGrafico, Quadro } from "
 import type { GatilhoZona } from "@/lib/cicloBtc";
 
 const DIA = 86_400;
-const TEMA = "[--c-c:#2a78d6] dark:[--c-c:#3987e5] [--c-v:#eb6834] dark:[--c-v:#d95926] [--c-g:#898781] dark:[--c-g:#8f8e88]";
+const TEMA = "[--c-c:#2a78d6] dark:[--c-c:#3987e5] [--c-v:#eb6834] dark:[--c-v:#d95926] [--c-g:#898781] dark:[--c-g:#8f8e88] [--c-cv:#1baf7a] dark:[--c-cv:#199e70]";
 const ANEL = "stroke-zinc-50 dark:stroke-black";
 const SUPERFICIE = "fill-zinc-50 dark:fill-black";
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -52,7 +58,15 @@ function eixo(v: number, largo: boolean): string {
 }
 
 const NOME_CURTO: Record<OperacaoGrafico["tipo"], string> = { compra: "compra", venda: "venda", "topo falso": "recompra", "fundo falso": "venda" };
-const NOME_GATILHO: Record<GatilhoZona, string> = { medo: "medo extremo", queda: "queda de 10% no dia", longe: "30% abaixo da EMA 200", rompe: "EMA 200 rompida" };
+const NOME_GATILHO: Record<GatilhoZona, string> = {
+  medo: "medo extremo",
+  queda: "queda de 10% no dia",
+  longe: "30% abaixo da EMA 200",
+  rompe: "EMA 200 rompida",
+  cvdd: "perto do CVDD",
+  volume: "volume de capitulação",
+  percentil: "percentil baixo",
+};
 
 function useLargura(inicial: number) {
   const ref = useRef<HTMLDivElement>(null);
@@ -358,6 +372,11 @@ function Zoom({ q, g }: { q: Quadro; g: Grafico }) {
     cabe(d.ref);
     cabe(d.nivel);
   }
+  // O CVDD entra na escala só quando passa perto das velas (até 30% abaixo da menor mínima): perto de um topo ele está
+  // 80% abaixo e achataria o quadro. Fora da escala, o recorte o esconde.
+  const menorMinima = y0;
+  const cvPerto = dias.some((d) => d.cv !== null && d.cv >= menorMinima * 0.7);
+  if (cvPerto) for (const d of dias) if (d.cv !== null && d.cv >= menorMinima * 0.7) cabe(d.cv);
   for (const o of ops) {
     cabe(o.preco);
     cabe(o.motivo?.nivel);
@@ -416,6 +435,15 @@ function Zoom({ q, g }: { q: Quadro; g: Grafico }) {
   };
   const refs = degraus((d) => d.ref);
   const niveis = degraus((d) => d.nivel);
+
+  let cvdd = "";
+  let iCv = -1;
+  if (cvPerto)
+    dias.forEach((d, i) => {
+      if (d.cv === null) return;
+      cvdd += `${iCv < 0 || iCv !== i - 1 ? "M" : "L"}${xc(i).toFixed(1)} ${py(d.cv).toFixed(1)}`;
+      iCv = i;
+    });
 
   let ema = "";
   let novo = true;
@@ -515,6 +543,23 @@ function Zoom({ q, g }: { q: Quadro; g: Grafico }) {
         })}
 
         <path d={ema} fill="none" stroke="var(--c-g)" strokeWidth="1.5" clipPath={`url(#${clipId})`} />
+        {cvdd && (
+          <>
+            <path d={cvdd} fill="none" stroke="var(--c-cv)" strokeWidth="2" strokeLinejoin="round" clipPath={`url(#${clipId})`} />
+            <text
+              x={xc(iCv) - 4}
+              y={py(dias[iCv].cv!) + 14}
+              textAnchor="end"
+              className={`fill-black/75 dark:fill-white/80 ${ANEL}`}
+              strokeWidth="3"
+              paintOrder="stroke"
+              fontSize="10.5"
+              fontWeight="600"
+            >
+              CVDD
+            </text>
+          </>
+        )}
         {refs.map((s, k) => (
           <path key={`r${k}`} d={s.d} fill="none" stroke={cor(s.procura === "fundo")} strokeWidth="2" strokeLinejoin="round" />
         ))}
@@ -555,9 +600,17 @@ function Zoom({ q, g }: { q: Quadro; g: Grafico }) {
             );
           })}
 
-        {/* A zona dos 364 dias (reprovada), para comparar. */}
+        {/* A zona dos 364 dias, para comparar: em cinza os gatilhos que reprovaram, em aqua o CVDD, que passou (Emenda 6). */}
         {q.zona.flatMap((z) =>
-          z.entradas.map((e) => <path key={`z${z.t}${e.gatilho}${e.preco}`} d={losango(xc(iDe(z.t)), py(e.preco))} className={SUPERFICIE} stroke="var(--c-g)" strokeWidth="2" />),
+          z.entradas.map((e) => (
+            <path
+              key={`z${z.t}${e.gatilho}${e.preco}`}
+              d={losango(xc(iDe(z.t)), py(e.preco), e.gatilho === "cvdd" ? 5.5 : 5)}
+              className={SUPERFICIE}
+              stroke={e.gatilho === "cvdd" ? "var(--c-cv)" : "var(--c-g)"}
+              strokeWidth="2"
+            />
+          )),
         )}
 
         {/* O fechamento que decidiu, e a ordem. */}
@@ -623,6 +676,11 @@ function Zoom({ q, g }: { q: Quadro; g: Grafico }) {
                 mín {usd(dm.l)} · <b>fecha {usd(dm.c)}</b>
               </p>
               {dm.e !== null && <p className="text-black/60 dark:text-white/60 tabular-nums">EMA 200: {usd(dm.e)}</p>}
+              {dm.cv !== null && cvPerto && (
+                <p className="text-black/60 dark:text-white/60 tabular-nums">
+                  CVDD: {usd(dm.cv)} (fechou {pct(dm.c / dm.cv - 1)} dele)
+                </p>
+              )}
               {dm.ref !== null && dm.procura && (
                 <p className="tabular-nums">
                   {dm.procura === "fundo" ? "menor mínima da busca" : "maior máxima da busca"}: {usd(dm.ref)}
@@ -769,8 +827,8 @@ function TextoDeAgora({ g }: { g: Grafico }) {
         </p>
       )}
       <p className="text-xs text-black/55 dark:text-white/55">
-        Os losangos cinza são onde a zona dos 364 dias teria comprado — medo, queda de 10%, EMA 200 —, que reprovou na medição e fica só para
-        comparar com a ordem parada.
+        Os losangos são onde a zona dos 364 dias teria comprado, para comparar com a ordem parada: em cinza o medo, a queda de 10%, a EMA 200,
+        o volume e o percentil, que reprovaram na medição; em aqua a limitada no CVDD + 10%, a única que passou.
       </p>
     </div>
   );
@@ -839,10 +897,22 @@ function Legenda({ g }: { g: Grafico }) {
         EMA 200
       </span>
       <span className={item}>
+        <svg width="18" height="10" aria-hidden>
+          <line x1="0" x2="18" y1="5" y2="5" stroke="var(--c-cv)" strokeWidth="2" />
+        </svg>
+        CVDD (perto dos fundos)
+      </span>
+      <span className={item}>
         <svg width="12" height="12" aria-hidden>
           <path d={losango(6, 6, 4.5)} fill="none" stroke="var(--c-g)" strokeWidth="2" />
         </svg>
         zona dos 364 dias (reprovada)
+      </span>
+      <span className={item}>
+        <svg width="12" height="12" aria-hidden>
+          <path d={losango(6, 6, 4.5)} fill="none" stroke="var(--c-cv)" strokeWidth="2" />
+        </svg>
+        zona pelo CVDD (passou)
       </span>
     </div>
   );

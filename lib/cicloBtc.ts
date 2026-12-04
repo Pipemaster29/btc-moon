@@ -87,6 +87,8 @@ export interface DiaBtc {
   alta: number;
   baixa: number;
   fecho: number;
+  /** O volume do dia em BTC, quando a fonte dá: o gatilho de volume da zona (`RegrasZona.volume`). */
+  volume?: number;
 }
 
 export interface RegrasCiclo {
@@ -750,8 +752,8 @@ export function quedaMaxima(curva: { patrimonio: number }[]): number {
  * vela de hoje, ainda aberta, sai. `agora` em segundos; a página e os scripts
  * passam o relógio, os testes passam o que quiserem.
  */
-export function diasDasVelas(velas: { time: number; open?: number; high: number; low: number; close: number }[], agora = Date.now() / 1000): DiaBtc[] {
-  return velas.filter((v) => v.time + DIA <= agora).map((v) => ({ t: v.time, abre: v.open, alta: v.high, baixa: v.low, fecho: v.close }));
+export function diasDasVelas(velas: { time: number; open?: number; high: number; low: number; close: number; volume?: number }[], agora = Date.now() / 1000): DiaBtc[] {
+  return velas.filter((v) => v.time + DIA <= agora).map((v) => ({ t: v.time, abre: v.open, alta: v.high, baixa: v.low, fecho: v.close, volume: v.volume }));
 }
 
 /** Os retornos de cada perna (compra → venda) do resultado, em fração. */
@@ -1134,7 +1136,16 @@ export function agendaDasDatas(
  * (com duas limitadas a mais alta é tocada primeiro: em "qualquer" é ela; em
  * "todos" o certo seria a mais baixa, e o maior fica do lado contra).
  *
- * Unidades: `medo` de 0 a 100; `queda` e `longe`, frações do PREÇO;
+ * E os três de 04/12 (Emenda 6 do pré-registro, `lib/sinaisDoFundo.ts`):
+ *
+ * - `cvdd`: ordem limitada no CVDD do fechamento da véspera × (1 + cvdd);
+ * - `volume`: o volume da véspera ≥ `volume` × a média dos 30 dias antes dela
+ *   → compra na abertura, como o medo (só se sabe no fechamento);
+ * - `percentil`: ordem limitada no preço do percentil `percentil` da lei de
+ *   potência ajustada até a véspera.
+ *
+ * Unidades: `medo` de 0 a 100; `queda`, `longe` e `cvdd`, frações do PREÇO;
+ * `volume`, MÚLTIPLO da média; `percentil`, FRAÇÃO (0,02 é o percentil 2);
  * `antecedencia` e `janela`, DIAS.
  */
 export interface RegrasZona {
@@ -1143,13 +1154,43 @@ export interface RegrasZona {
   queda?: number;
   longe?: number;
   rompe?: boolean;
+  cvdd?: number;
+  volume?: number;
+  percentil?: number;
   modo: "qualquer" | "todos";
   janela: number;
 }
 
 /**
- * As seis da tela, com os números redondos do pedido e não os melhores da
- * grade: "medo extremo" é o rótulo do próprio índice (0 a 24), a queda de 10%
+ * De onde a zona lê o que não está nas velas. Cada uma devolve indefinido
+ * quando não sabe — e "não sei" não dispara, não vira zero.
+ */
+export interface FontesZona {
+  /** O índice de medo do dia `t` (sai às 00h UTC de `t`). */
+  medo?: (t: number) => number | undefined;
+  /** O CVDD no fechamento do dia `t`, em DÓLARES. */
+  cvdd?: (t: number) => number | undefined;
+  /** O volume do dia `t` como múltiplo da média dos 30 dias antes. */
+  volume?: (t: number) => number | undefined;
+  /** O preço da linha do percentil `p` no dia `t`, pelo ajuste feito até a véspera. */
+  percentil?: (t: number, p: number) => number | null | undefined;
+}
+
+/**
+ * A única da zona que passou no critério da Emenda 6 (04/12): ordem limitada no
+ * CVDD da véspera + 10%, de 3% a 10% com platô. Nos fundos fechados, +6,9%,
+ * +20,5% e +14,5% à vista contra a publicada — mas em 2018 e 2022 ela comprou
+ * no primeiro dia da zona, porque o preço já estava perto do CVDD quando a data
+ * chegou; o mérito próprio dela é 2015 (esperou até o dia do fundo) e o fundo
+ * de agora (esperou os US$ 54 mil enquanto o medo comprou a 68). E o CVDD foi
+ * calibrado pelo autor olhando os fundos anteriores: 2015 e 2018 estão dentro
+ * da amostra dele.
+ */
+export const ZONA_CVDD: RegrasZona = { antecedencia: 0, cvdd: 0.1, modo: "qualquer", janela: 0 };
+
+/**
+ * As da tela, com os números redondos do pedido e não os melhores da grade —
+ * as seis de 03/12 e as cinco de 04/12: "medo extremo" é o rótulo do próprio índice (0 a 24), a queda de 10%
  * num dia é a "notícia ruim" que se mede, e a EMA 200 entra das duas formas —
  * rompida para cima e 30% abaixo dela. A medição (`npm run medir-ciclo`) roda
  * estas e a grade em volta delas.
@@ -1161,12 +1202,21 @@ export const ZONAS_DO_FUNDO: { nome: string; zona: RegrasZona }[] = [
   { nome: "30% abaixo da EMA 200", zona: { antecedencia: 0, longe: 0.3, modo: "qualquer", janela: 0 } },
   { nome: "qualquer um dos quatro", zona: { antecedencia: 0, medo: 24, queda: 0.1, longe: 0.3, rompe: true, modo: "qualquer", janela: 0 } },
   { nome: "todos juntos em 30 dias: medo, queda e EMA −30%", zona: { antecedencia: 0, medo: 24, queda: 0.1, longe: 0.3, modo: "todos", janela: 30 } },
+  // As cinco de 04/12 (Emenda 6), com os números redondos do post que as pediu.
+  { nome: "perto do CVDD (até 10% acima)", zona: ZONA_CVDD },
+  { nome: "volume de capitulação (5x a média de 30 dias)", zona: { antecedencia: 0, volume: 5, modo: "qualquer", janela: 0 } },
+  { nome: "percentil 2 da lei de potência", zona: { antecedencia: 0, percentil: 0.02, modo: "qualquer", janela: 0 } },
+  { nome: "CVDD, volume e percentil juntos em 7 dias", zona: { antecedencia: 0, cvdd: 0.1, volume: 5, percentil: 0.02, modo: "todos", janela: 7 } },
+  { nome: "os três e o medo juntos em 7 dias", zona: { antecedencia: 0, medo: 24, cvdd: 0.1, volume: 5, percentil: 0.02, modo: "todos", janela: 7 } },
 ];
 
 /** A limitada só conta como executada se a mínima passar do nível nesta fração do PREÇO. */
 export const TOQUE_LIMITADA = 0.002;
 
-export type GatilhoZona = "medo" | "queda" | "longe" | "rompe";
+export type GatilhoZona = "medo" | "queda" | "longe" | "rompe" | "cvdd" | "volume" | "percentil";
+
+/** Os gatilhos que só se sabem no fechamento e compram na ABERTURA seguinte, antes de qualquer ordem da vela. */
+const NA_ABERTURA: ReadonlySet<GatilhoZona> = new Set(["medo", "volume"]);
 
 export interface EntradaZona {
   /** O dia da vela em que a compra executou. */
@@ -1187,7 +1237,9 @@ export interface OrdemDaZona {
   nivel: number | null;
   /** O medo do último dia fechado, que vale para a vela seguinte (só no medo). */
   medo?: number;
-  /** Se já dispara na vela seguinte (só o medo sabe antes). */
+  /** O volume do último dia fechado como múltiplo da média (só no volume). */
+  multiplo?: number;
+  /** Se já dispara na vela seguinte (só os de abertura, medo e volume, sabem antes). */
   dispara?: boolean;
   /** O último disparo dentro da zona aberta, se houve. */
   ultimo?: { t: number; preco: number } | null;
@@ -1212,20 +1264,26 @@ function gatilhosDa(z: RegrasZona): GatilhoZona[] {
   if (z.queda !== undefined) g.push("queda");
   if (z.longe !== undefined) g.push("longe");
   if (z.rompe) g.push("rompe");
+  if (z.cvdd !== undefined) g.push("cvdd");
+  if (z.volume !== undefined) g.push("volume");
+  if (z.percentil !== undefined) g.push("percentil");
   return g;
 }
 
 /**
  * `r` é a publicada com a vendida (`simularComVendida`), com as mesmas `regras`;
- * `medoDe(t)` é o índice do dia `t` (segundos, 00h UTC) ou indefinido.
+ * `fontes` dá o que não está nas velas (`FontesZona`) — ou, como antes de
+ * 04/12, só a função do medo.
  */
 export function simularZona(
   dias: DiaBtc[],
   r: ReturnType<typeof simularComVendida>,
-  medoDe: (t: number) => number | undefined,
+  fontesOuMedo: FontesZona | ((t: number) => number | undefined),
   zona: RegrasZona,
   regras: RegrasCiclo = REGRAS_CICLO,
 ): { entradas: EntradaZona[]; agenda: (soComprada?: boolean) => ItemDaAgenda[]; agora: ZonaAgora | null } {
+  const fontes: FontesZona = typeof fontesOuMedo === "function" ? { medo: fontesOuMedo } : fontesOuMedo;
+  const medoDe = (t: number) => fontes.medo?.(t);
   const linha = r.base.dias ?? [];
   const ema = emaDiaria(dias, regras.emaDias);
   const indice = new Map(dias.map((d, i) => [d.t, i]));
@@ -1242,9 +1300,16 @@ export function simularZona(
       const m = medoDe(d.t - DIA_ZONA);
       return m !== undefined && Number.isFinite(m) && m <= zona.medo! ? abertura(dias, i) : null;
     }
-    if (g === "queda" || g === "longe") {
-      const ref = g === "queda" ? ontem.fecho : ema[i - 1];
-      const nivel = ref * (1 - (g === "queda" ? zona.queda! : zona.longe!));
+    if (g === "volume") {
+      const m = fontes.volume?.(ontem.t);
+      return m !== undefined && Number.isFinite(m) && m >= zona.volume! ? abertura(dias, i) : null;
+    }
+    if (g === "queda" || g === "longe" || g === "cvdd" || g === "percentil") {
+      let nivel: number;
+      if (g === "queda") nivel = ontem.fecho * (1 - zona.queda!);
+      else if (g === "longe") nivel = ema[i - 1] * (1 - zona.longe!);
+      else if (g === "cvdd") nivel = (fontes.cvdd?.(ontem.t) ?? NaN) * (1 + zona.cvdd!);
+      else nivel = fontes.percentil?.(d.t, zona.percentil!) ?? NaN;
       return Number.isFinite(nivel) && d.baixa <= nivel * (1 - TOQUE_LIMITADA) ? Math.min(abertura(dias, i), nivel) : null;
     }
     const e = ema[i - 1];
@@ -1284,18 +1349,18 @@ export function simularZona(
       const u = mapa.get(g);
       return u !== undefined && i - u.i <= zona.janela;
     };
-    // O medo compra na ABERTURA, antes de qualquer ordem da vela ser alcançada.
-    // Com "todos", ele só compra lá se os outros já tinham disparado; se o que
-    // completa é uma ordem da vela, o preço é o dela.
-    const medoHoje = hoje.find((h) => h.g === "medo");
+    // O medo e o volume compram na ABERTURA, antes de qualquer ordem da vela ser
+    // alcançada. Com "todos", só compram lá se os outros já tinham disparado; se
+    // o que completa é uma ordem da vela, o preço é o dela.
+    const abertosHoje = hoje.filter((h) => NA_ABERTURA.has(h.g));
     const naAbertura = new Map(ultimos);
-    if (medoHoje) naAbertura.set("medo", { i, preco: medoHoje.preco });
+    for (const h of abertosHoje) naAbertura.set(h.g, { i, preco: h.preco });
     for (const h of hoje) ultimos.set(h.g, { i, preco: h.preco });
-    const completoNaAbertura = medoHoje !== undefined && (zona.modo === "qualquer" || gatilhos.every(dentro(naAbertura)));
+    const completoNaAbertura = abertosHoje.length > 0 && (zona.modo === "qualquer" || gatilhos.every(dentro(naAbertura)));
     if (zona.modo === "todos" && !gatilhos.every(dentro(ultimos))) continue;
-    // Sem o medo na abertura, dois na mesma vela valem o maior preço, porque a vela não diz a ordem.
-    const naVela = hoje.filter((h) => h.g !== "medo");
-    const escolhido = completoNaAbertura ? medoHoje : naVela.reduce((a, b) => (b.preco > a.preco ? b : a));
+    // Sem compra na abertura, duas na mesma vela valem o maior preço, porque a vela não diz a ordem.
+    const naVela = hoje.filter((h) => !NA_ABERTURA.has(h.g));
+    const escolhido = completoNaAbertura ? abertosHoje[0] : naVela.reduce((a, b) => (b.preco > a.preco ? b : a));
     entradas.push({ t: l.t, preco: escolhido.preco, gatilho: escolhido.g, topo: periodoTopo, abriu: abre });
     entrou = true;
   }
@@ -1346,9 +1411,18 @@ export function simularZona(
         if (g === "medo") {
           const m = medoDe(u.t);
           ordens.push({ gatilho: g, tipo: "abertura", nivel: null, medo: m, dispara: m !== undefined && m <= zona.medo!, ultimo });
+        } else if (g === "volume") {
+          const m = fontes.volume?.(u.t);
+          ordens.push({ gatilho: g, tipo: "abertura", nivel: null, multiplo: m, dispara: m !== undefined && m >= zona.volume!, ultimo });
         } else if (g === "queda") ordens.push({ gatilho: g, tipo: "limitada", nivel: u.fecho * (1 - zona.queda!), ultimo });
         else if (g === "longe") ordens.push({ gatilho: g, tipo: "limitada", nivel: ema[iu] * (1 - zona.longe!), ultimo });
-        else ordens.push({ gatilho: g, tipo: "parada", nivel: u.fecho < ema[iu] ? ema[iu] : null, ultimo });
+        else if (g === "cvdd") {
+          const c = fontes.cvdd?.(u.t);
+          ordens.push({ gatilho: g, tipo: "limitada", nivel: c !== undefined && Number.isFinite(c) ? c * (1 + zona.cvdd!) : null, ultimo });
+        } else if (g === "percentil") {
+          const p = fontes.percentil?.(amanha, zona.percentil!);
+          ordens.push({ gatilho: g, tipo: "limitada", nivel: p !== null && p !== undefined && Number.isFinite(p) ? p : null, ultimo });
+        } else ordens.push({ gatilho: g, tipo: "parada", nivel: u.fecho < ema[iu] ? ema[iu] : null, ultimo });
       }
     }
     agora = { abre, topo: u.busca, aberta: amanha >= abre, entrada, ordens };

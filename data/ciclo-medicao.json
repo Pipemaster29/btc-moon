@@ -1,5 +1,5 @@
 {
- "geradoEm": "2026-12-04T12:22:50.173Z",
+ "geradoEm": "2026-12-04T12:46:53.145Z",
  "fonte": "Bitstamp, fechamentos diários",
  "ate": 1796256000,
  "regras": {
@@ -2506,6 +2506,531 @@
      },
      "ordens": []
     }
+   },
+   {
+    "nome": "perto do CVDD (até 10% acima)",
+    "zona": {
+     "antecedencia": 0,
+     "cvdd": 0.1,
+     "modo": "qualquer",
+     "janela": 0
+    },
+    "ciclos": [
+     {
+      "fundoDoAno": 2015,
+      "aberto": false,
+      "zonaAbre": 1417219200,
+      "entrada": {
+       "t": 1421193600,
+       "preco": 171.95030883903823,
+       "gatilho": "cvdd",
+       "topo": 1385769600,
+       "abriu": 1417219200
+      },
+      "fundo": {
+       "t": 1421193600,
+       "preco": 152.4
+      },
+      "piorDepois": -0.1136974337006813,
+      "compraPublicada": {
+       "t": 1421280000,
+       "preco": 183.79439999999997
+      },
+      "aVista": 1.0688808949569781,
+      "comVendida": 1.0688808949569781
+     },
+     {
+      "fundoDoAno": 2018,
+      "aberto": false,
+      "zonaAbre": 1544918400,
+      "entrada": {
+       "t": 1544918400,
+       "preco": 3180.84,
+       "gatilho": "cvdd",
+       "topo": 1513468800,
+       "abriu": 1544918400
+      },
+      "fundo": {
+       "t": 1544832000,
+       "preco": 3122.28
+      },
+      "piorDepois": -0.0008205379711020422,
+      "compraPublicada": {
+       "t": 1545177600,
+       "preco": 3832.945379999999
+      },
+      "aVista": 1.2050104312068508,
+      "comVendida": 1.234629679731514
+     },
+     {
+      "fundoDoAno": 2022,
+      "aberto": false,
+      "zonaAbre": 1668384000,
+      "entrada": {
+       "t": 1668384000,
+       "preco": 16300,
+       "gatilho": "cvdd",
+       "topo": 1636934400,
+       "abriu": 1668384000
+      },
+      "fundo": {
+       "t": 1668988800,
+       "preco": 15479
+      },
+      "piorDepois": -0.050368098159509156,
+      "compraPublicada": {
+       "t": 1673481600,
+       "preco": 18667.674
+      },
+      "aVista": 1.1452560736196318,
+      "comVendida": 1.1770167142394994
+     },
+     {
+      "fundoDoAno": 2026,
+      "aberto": true,
+      "zonaAbre": 1792972800,
+      "entrada": {
+       "t": 1796256000,
+       "preco": 54038.31409335681,
+       "gatilho": "cvdd",
+       "topo": 1761523200,
+       "abriu": 1792972800
+      },
+      "fundo": {
+       "t": 1796256000,
+       "preco": 50713.05
+      },
+      "piorDepois": -0.061535304147573244,
+      "compraPublicada": null,
+      "aVista": 0.9753417563095953,
+      "comVendida": 0.9675462717156602
+     }
+    ],
+    "agora": {
+     "abre": 1792972800,
+     "topo": 1761523200,
+     "aberta": true,
+     "entrada": {
+      "t": 1796256000,
+      "preco": 54038.31409335681,
+      "gatilho": "cvdd",
+      "topo": 1761523200,
+      "abriu": 1792972800
+     },
+     "ordens": []
+    }
+   },
+   {
+    "nome": "volume de capitulação (5x a média de 30 dias)",
+    "zona": {
+     "antecedencia": 0,
+     "volume": 5,
+     "modo": "qualquer",
+     "janela": 0
+    },
+    "ciclos": [
+     {
+      "fundoDoAno": 2015,
+      "aberto": false,
+      "zonaAbre": 1417219200,
+      "entrada": null,
+      "fundo": {
+       "t": 1421193600,
+       "preco": 152.4
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1421280000,
+       "preco": 183.79439999999997
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2018,
+      "aberto": false,
+      "zonaAbre": 1544918400,
+      "entrada": null,
+      "fundo": {
+       "t": 1544832000,
+       "preco": 3122.28
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1545177600,
+       "preco": 3832.945379999999
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2022,
+      "aberto": false,
+      "zonaAbre": 1668384000,
+      "entrada": null,
+      "fundo": {
+       "t": 1668988800,
+       "preco": 15479
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1673481600,
+       "preco": 18667.674
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2026,
+      "aberto": true,
+      "zonaAbre": 1792972800,
+      "entrada": null,
+      "fundo": {
+       "t": 1796256000,
+       "preco": 50713.05
+      },
+      "piorDepois": null,
+      "compraPublicada": null,
+      "aVista": 1,
+      "comVendida": 1
+     }
+    ],
+    "agora": {
+     "abre": 1792972800,
+     "topo": 1761523200,
+     "aberta": true,
+     "entrada": null,
+     "ordens": [
+      {
+       "gatilho": "volume",
+       "tipo": "abertura",
+       "nivel": null,
+       "multiplo": 6.163727134962854,
+       "dispara": true,
+       "ultimo": null
+      }
+     ]
+    }
+   },
+   {
+    "nome": "percentil 2 da lei de potência",
+    "zona": {
+     "antecedencia": 0,
+     "percentil": 0.02,
+     "modo": "qualquer",
+     "janela": 0
+    },
+    "ciclos": [
+     {
+      "fundoDoAno": 2015,
+      "aberto": false,
+      "zonaAbre": 1417219200,
+      "entrada": null,
+      "fundo": {
+       "t": 1421193600,
+       "preco": 152.4
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1421280000,
+       "preco": 183.79439999999997
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2018,
+      "aberto": false,
+      "zonaAbre": 1544918400,
+      "entrada": null,
+      "fundo": {
+       "t": 1544832000,
+       "preco": 3122.28
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1545177600,
+       "preco": 3832.945379999999
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2022,
+      "aberto": false,
+      "zonaAbre": 1668384000,
+      "entrada": null,
+      "fundo": {
+       "t": 1668988800,
+       "preco": 15479
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1673481600,
+       "preco": 18667.674
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2026,
+      "aberto": true,
+      "zonaAbre": 1792972800,
+      "entrada": null,
+      "fundo": {
+       "t": 1796256000,
+       "preco": 50713.05
+      },
+      "piorDepois": null,
+      "compraPublicada": null,
+      "aVista": 1,
+      "comVendida": 1
+     }
+    ],
+    "agora": {
+     "abre": 1792972800,
+     "topo": 1761523200,
+     "aberta": true,
+     "entrada": null,
+     "ordens": [
+      {
+       "gatilho": "percentil",
+       "tipo": "limitada",
+       "nivel": 2917.768066077285,
+       "ultimo": null
+      }
+     ]
+    }
+   },
+   {
+    "nome": "CVDD, volume e percentil juntos em 7 dias",
+    "zona": {
+     "antecedencia": 0,
+     "cvdd": 0.1,
+     "volume": 5,
+     "percentil": 0.02,
+     "modo": "todos",
+     "janela": 7
+    },
+    "ciclos": [
+     {
+      "fundoDoAno": 2015,
+      "aberto": false,
+      "zonaAbre": 1417219200,
+      "entrada": null,
+      "fundo": {
+       "t": 1421193600,
+       "preco": 152.4
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1421280000,
+       "preco": 183.79439999999997
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2018,
+      "aberto": false,
+      "zonaAbre": 1544918400,
+      "entrada": null,
+      "fundo": {
+       "t": 1544832000,
+       "preco": 3122.28
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1545177600,
+       "preco": 3832.945379999999
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2022,
+      "aberto": false,
+      "zonaAbre": 1668384000,
+      "entrada": null,
+      "fundo": {
+       "t": 1668988800,
+       "preco": 15479
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1673481600,
+       "preco": 18667.674
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2026,
+      "aberto": true,
+      "zonaAbre": 1792972800,
+      "entrada": null,
+      "fundo": {
+       "t": 1796256000,
+       "preco": 50713.05
+      },
+      "piorDepois": null,
+      "compraPublicada": null,
+      "aVista": 1,
+      "comVendida": 1
+     }
+    ],
+    "agora": {
+     "abre": 1792972800,
+     "topo": 1761523200,
+     "aberta": true,
+     "entrada": null,
+     "ordens": [
+      {
+       "gatilho": "cvdd",
+       "tipo": "limitada",
+       "nivel": 54191.72239397416,
+       "ultimo": {
+        "t": 1796256000,
+        "preco": 54038.31409335681
+       }
+      },
+      {
+       "gatilho": "volume",
+       "tipo": "abertura",
+       "nivel": null,
+       "multiplo": 6.163727134962854,
+       "dispara": true,
+       "ultimo": null
+      },
+      {
+       "gatilho": "percentil",
+       "tipo": "limitada",
+       "nivel": 2917.768066077285,
+       "ultimo": null
+      }
+     ]
+    }
+   },
+   {
+    "nome": "os três e o medo juntos em 7 dias",
+    "zona": {
+     "antecedencia": 0,
+     "medo": 24,
+     "cvdd": 0.1,
+     "volume": 5,
+     "percentil": 0.02,
+     "modo": "todos",
+     "janela": 7
+    },
+    "ciclos": [
+     {
+      "fundoDoAno": 2015,
+      "aberto": false,
+      "zonaAbre": 1417219200,
+      "entrada": null,
+      "fundo": {
+       "t": 1421193600,
+       "preco": 152.4
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1421280000,
+       "preco": 183.79439999999997
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2018,
+      "aberto": false,
+      "zonaAbre": 1544918400,
+      "entrada": null,
+      "fundo": {
+       "t": 1544832000,
+       "preco": 3122.28
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1545177600,
+       "preco": 3832.945379999999
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2022,
+      "aberto": false,
+      "zonaAbre": 1668384000,
+      "entrada": null,
+      "fundo": {
+       "t": 1668988800,
+       "preco": 15479
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1673481600,
+       "preco": 18667.674
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2026,
+      "aberto": true,
+      "zonaAbre": 1792972800,
+      "entrada": null,
+      "fundo": {
+       "t": 1796256000,
+       "preco": 50713.05
+      },
+      "piorDepois": null,
+      "compraPublicada": null,
+      "aVista": 1,
+      "comVendida": 1
+     }
+    ],
+    "agora": {
+     "abre": 1792972800,
+     "topo": 1761523200,
+     "aberta": true,
+     "entrada": null,
+     "ordens": [
+      {
+       "gatilho": "medo",
+       "tipo": "abertura",
+       "nivel": null,
+       "medo": 13,
+       "dispara": true,
+       "ultimo": {
+        "t": 1796256000,
+        "preco": 58864.75
+       }
+      },
+      {
+       "gatilho": "cvdd",
+       "tipo": "limitada",
+       "nivel": 54191.72239397416,
+       "ultimo": {
+        "t": 1796256000,
+        "preco": 54038.31409335681
+       }
+      },
+      {
+       "gatilho": "volume",
+       "tipo": "abertura",
+       "nivel": null,
+       "multiplo": 6.163727134962854,
+       "dispara": true,
+       "ultimo": null
+      },
+      {
+       "gatilho": "percentil",
+       "tipo": "limitada",
+       "nivel": 2917.768066077285,
+       "ultimo": null
+      }
+     ]
+    }
    }
   ],
   "grade": {
@@ -2554,6 +3079,756 @@
    ],
    "semPerder": 49,
    "semPerderNem2026": 27
+  },
+  "sinais": {
+   "post": [
+    {
+     "nome": "nov/2011",
+     "centro": 1321574400,
+     "fundoDoCiclo": true,
+     "fecho": {
+      "t": 1321833600,
+      "preco": 2.25,
+      "cvdd": 1.4308945693938364,
+      "dist": 0.572442895602824
+     },
+     "minima": {
+      "t": 1319068800,
+      "preco": 2.22,
+      "cvdd": 1.4209751978175411,
+      "dist": 0.5623073530133895
+     },
+     "volume": null,
+     "percentil": {
+      "t": 1321833600,
+      "p": 0.7708737864077669
+     }
+    },
+    {
+     "nome": "jan/2015",
+     "centro": 1421193600,
+     "fundoDoCiclo": true,
+     "fecho": {
+      "t": 1421193600,
+      "preco": 171.41,
+      "cvdd": 156.51075031165306,
+      "dist": 0.09519633417307571
+     },
+     "minima": {
+      "t": 1421193600,
+      "preco": 152.4,
+      "cvdd": 156.51075031165306,
+      "dist": -0.026264970958656098
+     },
+     "volume": {
+      "t": 1420329600,
+      "multiplo": 4.288762972039115,
+      "btc": 41441.27855287
+     },
+     "percentil": {
+      "t": 1421193600,
+      "p": 0.595852534562212
+     }
+    },
+    {
+     "nome": "dez/2018",
+     "centro": 1544832000,
+     "fundoDoCiclo": true,
+     "fecho": {
+      "t": 1544832000,
+      "preco": 3179.54,
+      "cvdd": 2923.6673996431587,
+      "dist": 0.08751768425781647
+     },
+     "minima": {
+      "t": 1544832000,
+      "preco": 3122.28,
+      "cvdd": 2923.6673996431587,
+      "dist": 0.06793269315828554
+     },
+     "volume": {
+      "t": 1542672000,
+      "multiplo": 7.6355751912575816,
+      "btc": 39775.38943928
+     },
+     "percentil": {
+      "t": 1544832000,
+      "p": 0.6529085872576177
+     }
+    },
+    {
+     "nome": "mar/2020",
+     "centro": 1584057600,
+     "fundoDoCiclo": false,
+     "fecho": {
+      "t": 1583971200,
+      "preco": 4841.67,
+      "cvdd": 4096.953819093852,
+      "dist": 0.18177314507071052
+     },
+     "minima": {
+      "t": 1584057600,
+      "preco": 3850,
+      "cvdd": 4102.951665517753,
+      "dist": -0.061651144380671874
+     },
+     "volume": {
+      "t": 1583971200,
+      "multiplo": 9.266604996322457,
+      "btc": 58513.38918903
+     },
+     "percentil": {
+      "t": 1583971200,
+      "p": 0.5433497536945813
+     }
+    },
+    {
+     "nome": "nov/2022",
+     "centro": 1668988800,
+     "fundoDoCiclo": true,
+     "fecho": {
+      "t": 1668988800,
+      "preco": 15766,
+      "cvdd": 15086.303925649754,
+      "dist": 0.045053850015219776
+     },
+     "minima": {
+      "t": 1668988800,
+      "preco": 15479,
+      "cvdd": 15086.303925649754,
+      "dist": 0.02602997237001059
+     },
+     "volume": {
+      "t": 1667865600,
+      "multiplo": 8.447863086803476,
+      "btc": 12035.90178845
+     },
+     "percentil": {
+      "t": 1668988800,
+      "p": 0.44435643564356436
+     }
+    },
+    {
+     "nome": "dez/2026",
+     "centro": 1796256000,
+     "fundoDoCiclo": true,
+     "fecho": {
+      "t": 1796256000,
+      "preco": 52758.53,
+      "cvdd": 49265.20217634014,
+      "dist": 0.07090862656273722
+     },
+     "minima": {
+      "t": 1796256000,
+      "preco": 50713.05,
+      "cvdd": 49265.20217634014,
+      "dist": 0.029388853789281688
+     },
+     "volume": {
+      "t": 1796256000,
+      "multiplo": 6.163727134962854,
+      "btc": 9613.82624709
+     },
+     "percentil": {
+      "t": 1796256000,
+      "p": 0.32653374233128835
+     }
+    }
+   ],
+   "abaixoDoCvdd": {
+    "fechos": 0,
+    "minimas": 2,
+    "dias": 5587
+   },
+   "grade": {
+    "variacoes": 297,
+    "resumo": [
+     {
+      "fundoDoAno": 2015,
+      "aberto": false,
+      "variantes": 297,
+      "ganham": 12,
+      "perdem": 9,
+      "semCompra": 276,
+      "mediana": 1,
+      "pior": 0.4307950496906056,
+      "melhor": 1.1415232858763844
+     },
+     {
+      "fundoDoAno": 2018,
+      "aberto": false,
+      "variantes": 297,
+      "ganham": 9,
+      "perdem": 4,
+      "semCompra": 284,
+      "mediana": 1,
+      "pior": 0.688002660147331,
+      "melhor": 1.2050104312068508
+     },
+     {
+      "fundoDoAno": 2022,
+      "aberto": false,
+      "variantes": 297,
+      "ganham": 26,
+      "perdem": 0,
+      "semCompra": 271,
+      "mediana": 1,
+      "pior": 0.9999999999999997,
+      "melhor": 1.2016613949247608
+     },
+     {
+      "fundoDoAno": 2026,
+      "aberto": true,
+      "variantes": 297,
+      "ganham": 3,
+      "perdem": 9,
+      "semCompra": 285,
+      "mediana": 1,
+      "pior": 0.8984003410263386,
+      "melhor": 1.0217866018481474
+     }
+    ],
+    "porFamilia": [
+     {
+      "familia": "cvdd",
+      "variacoes": 15,
+      "passam": 12,
+      "comPlato": 9
+     },
+     {
+      "familia": "volume",
+      "variacoes": 15,
+      "passam": 4,
+      "comPlato": 2
+     },
+     {
+      "familia": "percentil",
+      "variacoes": 15,
+      "passam": 0,
+      "comPlato": 0
+     },
+     {
+      "familia": "os três juntos",
+      "variacoes": 243,
+      "passam": 0,
+      "comPlato": 0
+     },
+     {
+      "familia": "os três e o medo",
+      "variacoes": 9,
+      "passam": 0,
+      "comPlato": 0
+     }
+    ],
+    "passam": 16,
+    "comPlato": [
+     {
+      "zona": {
+       "antecedencia": 0,
+       "cvdd": 0.03,
+       "modo": "qualquer",
+       "janela": 0
+      },
+      "ciclos": [
+       {
+        "fundoDoAno": 2015,
+        "aberto": false,
+        "aVista": 1.1415232858763844,
+        "comVendida": 1.1415232858763844,
+        "entrada": {
+         "t": 1421193600,
+         "preco": 161.00801645837217
+        }
+       },
+       {
+        "fundoDoAno": 2018,
+        "aberto": false,
+        "aVista": 1,
+        "comVendida": 1,
+        "entrada": null
+       },
+       {
+        "fundoDoAno": 2022,
+        "aberto": false,
+        "aVista": 1.2016613949247608,
+        "comVendida": 1.2461029232186502,
+        "entrada": {
+         "t": 1668988800,
+         "preco": 15534.887014630967
+        }
+       },
+       {
+        "fundoDoAno": 2026,
+        "aberto": true,
+        "aVista": 0.9999999999999999,
+        "comVendida": 0.9999999999999901,
+        "entrada": null
+       }
+      ]
+     },
+     {
+      "zona": {
+       "antecedencia": 0,
+       "cvdd": 0.05,
+       "modo": "qualquer",
+       "janela": 0
+      },
+      "ciclos": [
+       {
+        "fundoDoAno": 2015,
+        "aberto": false,
+        "aVista": 1.1197799851930246,
+        "comVendida": 1.1197799851930246,
+        "entrada": {
+         "t": 1421193600,
+         "preco": 164.13438570999105
+        }
+       },
+       {
+        "fundoDoAno": 2018,
+        "aberto": false,
+        "aVista": 1,
+        "comVendida": 1.0000000000000009,
+        "entrada": null
+       },
+       {
+        "fundoDoAno": 2022,
+        "aberto": false,
+        "aVista": 1.178772606450003,
+        "comVendida": 1.218015609459821,
+        "entrada": {
+         "t": 1668988800,
+         "preco": 15836.5353061772
+        }
+       },
+       {
+        "fundoDoAno": 2026,
+        "aberto": true,
+        "aVista": 1.021786601848147,
+        "comVendida": 1.0286287788594517,
+        "entrada": {
+         "t": 1796256000,
+         "preco": 51582.02708911332
+        }
+       }
+      ]
+     },
+     {
+      "zona": {
+       "antecedencia": 0,
+       "cvdd": 0.1,
+       "modo": "qualquer",
+       "janela": 0
+      },
+      "ciclos": [
+       {
+        "fundoDoAno": 2015,
+        "aberto": false,
+        "aVista": 1.0688808949569781,
+        "comVendida": 1.0688808949569781,
+        "entrada": {
+         "t": 1421193600,
+         "preco": 171.95030883903823
+        }
+       },
+       {
+        "fundoDoAno": 2018,
+        "aberto": false,
+        "aVista": 1.2050104312068508,
+        "comVendida": 1.234629679731514,
+        "entrada": {
+         "t": 1544918400,
+         "preco": 3180.84
+        }
+       },
+       {
+        "fundoDoAno": 2022,
+        "aberto": false,
+        "aVista": 1.1452560736196318,
+        "comVendida": 1.1770167142394994,
+        "entrada": {
+         "t": 1668384000,
+         "preco": 16300
+        }
+       },
+       {
+        "fundoDoAno": 2026,
+        "aberto": true,
+        "aVista": 0.9753417563095953,
+        "comVendida": 0.9675462717156602,
+        "entrada": {
+         "t": 1796256000,
+         "preco": 54038.31409335681
+        }
+       }
+      ]
+     },
+     {
+      "zona": {
+       "antecedencia": 15,
+       "cvdd": 0.03,
+       "modo": "qualquer",
+       "janela": 0
+      },
+      "ciclos": [
+       {
+        "fundoDoAno": 2015,
+        "aberto": false,
+        "aVista": 1.1415232858763844,
+        "comVendida": 1.1415232858763844,
+        "entrada": {
+         "t": 1421193600,
+         "preco": 161.00801645837217
+        }
+       },
+       {
+        "fundoDoAno": 2018,
+        "aberto": false,
+        "aVista": 1,
+        "comVendida": 1,
+        "entrada": null
+       },
+       {
+        "fundoDoAno": 2022,
+        "aberto": false,
+        "aVista": 1.2016613949247608,
+        "comVendida": 1.2461029232186502,
+        "entrada": {
+         "t": 1668988800,
+         "preco": 15534.887014630967
+        }
+       },
+       {
+        "fundoDoAno": 2026,
+        "aberto": true,
+        "aVista": 0.9999999999999999,
+        "comVendida": 0.9999999999999901,
+        "entrada": null
+       }
+      ]
+     },
+     {
+      "zona": {
+       "antecedencia": 15,
+       "cvdd": 0.05,
+       "modo": "qualquer",
+       "janela": 0
+      },
+      "ciclos": [
+       {
+        "fundoDoAno": 2015,
+        "aberto": false,
+        "aVista": 1.1197799851930246,
+        "comVendida": 1.1197799851930246,
+        "entrada": {
+         "t": 1421193600,
+         "preco": 164.13438570999105
+        }
+       },
+       {
+        "fundoDoAno": 2018,
+        "aberto": false,
+        "aVista": 1,
+        "comVendida": 1.0000000000000009,
+        "entrada": null
+       },
+       {
+        "fundoDoAno": 2022,
+        "aberto": false,
+        "aVista": 1.1891388211608647,
+        "comVendida": 1.231684183731284,
+        "entrada": {
+         "t": 1667952000,
+         "preco": 15698.48168086564
+        }
+       },
+       {
+        "fundoDoAno": 2026,
+        "aberto": true,
+        "aVista": 1.0217866018481474,
+        "comVendida": 1.028628778859451,
+        "entrada": {
+         "t": 1796256000,
+         "preco": 51582.02708911332
+        }
+       }
+      ]
+     },
+     {
+      "zona": {
+       "antecedencia": 15,
+       "cvdd": 0.1,
+       "modo": "qualquer",
+       "janela": 0
+      },
+      "ciclos": [
+       {
+        "fundoDoAno": 2015,
+        "aberto": false,
+        "aVista": 1.0688808949569781,
+        "comVendida": 1.0688808949569781,
+        "entrada": {
+         "t": 1421193600,
+         "preco": 171.95030883903823
+        }
+       },
+       {
+        "fundoDoAno": 2018,
+        "aberto": false,
+        "aVista": 1.1918634269853507,
+        "comVendida": 1.2196772523332624,
+        "entrada": {
+         "t": 1544745600,
+         "preco": 3215.9266684563772
+        }
+       },
+       {
+        "fundoDoAno": 2022,
+        "aberto": false,
+        "aVista": 1.1350870565626434,
+        "comVendida": 1.1653122134077405,
+        "entrada": {
+         "t": 1667952000,
+         "preco": 16446.02842757353
+        }
+       },
+       {
+        "fundoDoAno": 2026,
+        "aberto": true,
+        "aVista": 0.9753417563095949,
+        "comVendida": 0.9675462717156617,
+        "entrada": {
+         "t": 1796256000,
+         "preco": 54038.31409335681
+        }
+       }
+      ]
+     },
+     {
+      "zona": {
+       "antecedencia": 15,
+       "volume": 6,
+       "modo": "qualquer",
+       "janela": 0
+      },
+      "ciclos": [
+       {
+        "fundoDoAno": 2015,
+        "aberto": false,
+        "aVista": 1,
+        "comVendida": 1,
+        "entrada": null
+       },
+       {
+        "fundoDoAno": 2018,
+        "aberto": false,
+        "aVista": 1,
+        "comVendida": 1,
+        "entrada": null
+       },
+       {
+        "fundoDoAno": 2022,
+        "aberto": false,
+        "aVista": 1.0065606599805887,
+        "comVendida": 1.0074825289607496,
+        "entrada": {
+         "t": 1667952000,
+         "preco": 18546
+        }
+       },
+       {
+        "fundoDoAno": 2026,
+        "aberto": true,
+        "aVista": 1,
+        "comVendida": 1.0000000000000036,
+        "entrada": null
+       }
+      ]
+     },
+     {
+      "zona": {
+       "antecedencia": 15,
+       "volume": 8,
+       "modo": "qualquer",
+       "janela": 0
+      },
+      "ciclos": [
+       {
+        "fundoDoAno": 2015,
+        "aberto": false,
+        "aVista": 1,
+        "comVendida": 1,
+        "entrada": null
+       },
+       {
+        "fundoDoAno": 2018,
+        "aberto": false,
+        "aVista": 1,
+        "comVendida": 1,
+        "entrada": null
+       },
+       {
+        "fundoDoAno": 2022,
+        "aberto": false,
+        "aVista": 1.0065606599805887,
+        "comVendida": 1.0074825289607496,
+        "entrada": {
+         "t": 1667952000,
+         "preco": 18546
+        }
+       },
+       {
+        "fundoDoAno": 2026,
+        "aberto": true,
+        "aVista": 1,
+        "comVendida": 1.0000000000000036,
+        "entrada": null
+       }
+      ]
+     },
+     {
+      "zona": {
+       "antecedencia": 30,
+       "cvdd": 0.03,
+       "modo": "qualquer",
+       "janela": 0
+      },
+      "ciclos": [
+       {
+        "fundoDoAno": 2015,
+        "aberto": false,
+        "aVista": 1.1415232858763844,
+        "comVendida": 1.1415232858763844,
+        "entrada": {
+         "t": 1421193600,
+         "preco": 161.00801645837217
+        }
+       },
+       {
+        "fundoDoAno": 2018,
+        "aberto": false,
+        "aVista": 1,
+        "comVendida": 1,
+        "entrada": null
+       },
+       {
+        "fundoDoAno": 2022,
+        "aberto": false,
+        "aVista": 1.2016613949247608,
+        "comVendida": 1.2461029232186502,
+        "entrada": {
+         "t": 1668988800,
+         "preco": 15534.887014630967
+        }
+       },
+       {
+        "fundoDoAno": 2026,
+        "aberto": true,
+        "aVista": 0.9999999999999999,
+        "comVendida": 0.9999999999999901,
+        "entrada": null
+       }
+      ]
+     },
+     {
+      "zona": {
+       "antecedencia": 30,
+       "cvdd": 0.05,
+       "modo": "qualquer",
+       "janela": 0
+      },
+      "ciclos": [
+       {
+        "fundoDoAno": 2015,
+        "aberto": false,
+        "aVista": 1.1197799851930246,
+        "comVendida": 1.1197799851930246,
+        "entrada": {
+         "t": 1421193600,
+         "preco": 164.13438570999105
+        }
+       },
+       {
+        "fundoDoAno": 2018,
+        "aberto": false,
+        "aVista": 1,
+        "comVendida": 1.0000000000000009,
+        "entrada": null
+       },
+       {
+        "fundoDoAno": 2022,
+        "aberto": false,
+        "aVista": 1.1891388211608647,
+        "comVendida": 1.231684183731284,
+        "entrada": {
+         "t": 1667952000,
+         "preco": 15698.48168086564
+        }
+       },
+       {
+        "fundoDoAno": 2026,
+        "aberto": true,
+        "aVista": 1.0217866018481474,
+        "comVendida": 1.028628778859451,
+        "entrada": {
+         "t": 1796256000,
+         "preco": 51582.02708911332
+        }
+       }
+      ]
+     },
+     {
+      "zona": {
+       "antecedencia": 30,
+       "cvdd": 0.1,
+       "modo": "qualquer",
+       "janela": 0
+      },
+      "ciclos": [
+       {
+        "fundoDoAno": 2015,
+        "aberto": false,
+        "aVista": 1.0688808949569781,
+        "comVendida": 1.0688808949569781,
+        "entrada": {
+         "t": 1421193600,
+         "preco": 171.95030883903823
+        }
+       },
+       {
+        "fundoDoAno": 2018,
+        "aberto": false,
+        "aVista": 1.1918634269853507,
+        "comVendida": 1.2196772523332624,
+        "entrada": {
+         "t": 1544745600,
+         "preco": 3215.9266684563772
+        }
+       },
+       {
+        "fundoDoAno": 2022,
+        "aberto": false,
+        "aVista": 1.1350870565626434,
+        "comVendida": 1.1653122134077405,
+        "entrada": {
+         "t": 1667952000,
+         "preco": 16446.02842757353
+        }
+       },
+       {
+        "fundoDoAno": 2026,
+        "aberto": true,
+        "aVista": 0.9753417563095949,
+        "comVendida": 0.9675462717156617,
+        "entrada": {
+         "t": 1796256000,
+         "preco": 54038.31409335681
+        }
+       }
+      ]
+     }
+    ]
+   }
   }
  }
 }

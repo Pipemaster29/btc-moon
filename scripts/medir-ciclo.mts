@@ -13,7 +13,8 @@
  *
  * Rode com: npm run medir-ciclo
  */
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { ajustesDePotencia, cvddDiario, lerCapitulacoes, multiploDeVolume, precoDoPercentil, serieParaPotencia, type LinhaCdd } from "../lib/sinaisDoFundo";
 import { getCandles } from "../lib/bitstamp";
 import { baixarMedo } from "./baixar-medo.mjs";
 import {
@@ -37,6 +38,7 @@ import {
   agendaDaPublicada,
   simularZona,
   ZONAS_DO_FUNDO,
+  type FontesZona,
   type RegrasZona,
 } from "../lib/cicloBtc";
 
@@ -357,6 +359,18 @@ console.log(`  a venda parada (reprovada): ganha em ${naVela.vendaParada.ganha},
 const serieMedo = await baixarMedo();
 if (!serieMedo) throw new Error("medo e ganância: sem a série, a zona não é medida");
 const medoDe = (t: number) => serieMedo[data(t)];
+// Os sinais de fundo da Emenda 6: o CVDD dos arquivos da Blockchair (`scripts/baixar-cdd.mts`), o volume da
+// Bitstamp e a lei de potência ajustada só com o passado.
+const linhasCdd: LinhaCdd[] = JSON.parse(readFileSync("data/btc-cdd-diario.json", "utf8")).dias;
+const cvdd = cvddDiario(linhasCdd);
+const volMult = multiploDeVolume(dias);
+const ajustesPot = ajustesDePotencia(serieParaPotencia(linhasCdd, dias));
+const fontesZona: FontesZona = {
+  medo: medoDe,
+  cvdd: (t) => cvdd.get(t),
+  volume: (t) => volMult.get(t),
+  percentil: (t, p) => precoDoPercentil(ajustesPot, t, p),
+};
 const pubVendida = simularComVendida(dias, REGRAS_CICLO, REGRAS_VENDIDA, taxa);
 const pubAVista = simularExposicao(dias, agendaDaPublicada(pubVendida, true), taxa);
 const pubComVendida = simularExposicao(dias, agendaDaPublicada(pubVendida), taxa);
@@ -380,7 +394,7 @@ const PD = mapaDoDia(pubComVendida.curva);
 const ultimoT = dias.at(-1)!.t;
 const anteriorA = (m: Map<number, number>, t: number) => m.get(t - 86_400) ?? m.get(t);
 const zonaPorCiclo = (z: RegrasZona) => {
-  const r = simularZona(dias, pubVendida, medoDe, z);
+  const r = simularZona(dias, pubVendida, fontesZona, z);
   const av = mapaDoDia(simularExposicao(dias, r.agenda(true), taxa).curva);
   const cv = mapaDoDia(simularExposicao(dias, r.agenda(), taxa).curva);
   const ciclos = periodosZona
@@ -443,6 +457,74 @@ const resumoZona = [...new Set(gradeZona.flatMap((g) => g.ciclos.map((c) => c.fu
 });
 const semPerder = gradeZona.filter((g) => g.ciclos.filter((c) => !c.aberto).every((c) => c.aVista >= 0.9999) && g.ciclos.some((c) => !c.aberto && c.aVista > 1.0001));
 const semPerderNem2026 = semPerder.filter((g) => g.ciclos.every((c) => c.aVista >= 0.9999));
+
+// O QUE O POST AFIRMA, refeito com estes dados (Emenda 6), pela mesma função que a página usa.
+const postRefeito = lerCapitulacoes(dias, cvdd, volMult, ajustesPot);
+// "Nunca fechou abaixo": os dias inteiros da Bitstamp em que o fechamento (e a mínima) ficou abaixo do CVDD.
+const abaixoDoCvdd = { fechos: 0, minimas: 0, dias: 0 };
+for (const d of dias) {
+  const cv = cvdd.get(d.t);
+  if (cv === undefined) continue;
+  abaixoDoCvdd.dias++;
+  if (d.fecho < cv) abaixoDoCvdd.fechos++;
+  if (d.baixa < cv) abaixoDoCvdd.minimas++;
+}
+console.log("\no post refeito: em cada capitulação, a menor distância do CVDD, o maior volume e o menor percentil (de 45 dias antes a 15 depois)");
+for (const x of postRefeito)
+  console.log(
+    `  ${x.nome.padEnd(9)} fechamento ${x.fecho ? `${pct(x.fecho.dist)} em ${data(x.fecho.t)}` : "—"}  mínima ${x.minima ? `${pct(x.minima.dist)} em ${data(x.minima.t)}` : "—"}  volume ${x.volume ? `${x.volume.multiplo.toFixed(1)}x em ${data(x.volume.t)}` : "—"}  percentil ${x.percentil ? `${(x.percentil.p * 100).toFixed(1)} em ${data(x.percentil.t)}` : "—"}`,
+  );
+console.log(`  fechamentos abaixo do CVDD: ${abaixoDoCvdd.fechos} de ${abaixoDoCvdd.dias} dias; mínimas abaixo: ${abaixoDoCvdd.minimas}`);
+
+// A grade dos três (Emenda 6), com o mesmo juiz da zona.
+const XS = [0.03, 0.05, 0.1, 0.15, 0.2];
+const KS = [3, 4, 5, 6, 8];
+const PS = [0.005, 0.01, 0.02, 0.05, 0.1];
+const gradeSinais: { zona: RegrasZona; familia: string; ciclos: { fundoDoAno: number; aberto: boolean; aVista: number; comVendida: number; entrada: { t: number; preco: number } | null }[] }[] = [];
+for (const antecedencia of [0, 15, 30]) {
+  const variantes: { zona: RegrasZona; familia: string }[] = [];
+  for (const cvdd of XS) variantes.push({ familia: "cvdd", zona: { antecedencia, cvdd, modo: "qualquer", janela: 0 } });
+  for (const volume of KS) variantes.push({ familia: "volume", zona: { antecedencia, volume, modo: "qualquer", janela: 0 } });
+  for (const percentil of PS) variantes.push({ familia: "percentil", zona: { antecedencia, percentil, modo: "qualquer", janela: 0 } });
+  for (const cvdd of [0.05, 0.1, 0.15])
+    for (const volume of [4, 5, 6])
+      for (const percentil of [0.01, 0.02, 0.05])
+        for (const janela of [3, 7, 14]) variantes.push({ familia: "os três juntos", zona: { antecedencia, cvdd, volume, percentil, modo: "todos", janela } });
+  for (const janela of [3, 7, 14]) variantes.push({ familia: "os três e o medo", zona: { antecedencia, medo: 24, cvdd: 0.1, volume: 5, percentil: 0.02, modo: "todos", janela } });
+  for (const v of variantes)
+    gradeSinais.push({
+      ...v,
+      ciclos: zonaPorCiclo(v.zona).ciclos.map((c) => ({ fundoDoAno: c.fundoDoAno, aberto: c.aberto, aVista: c.aVista, comVendida: c.comVendida, entrada: c.entrada ? { t: c.entrada.t, preco: c.entrada.preco } : null })),
+    });
+}
+const passaSinal = (g: (typeof gradeSinais)[number]) => g.ciclos.filter((c) => !c.aberto).every((c) => c.aVista >= 0.9999) && g.ciclos.some((c) => !c.aberto && c.aVista > 1.0001);
+// O platô: os vizinhos de um passo em cada número (mesma família, mesma antecedência) também passam.
+const vizinhos = (g: (typeof gradeSinais)[number]) =>
+  gradeSinais.filter((h) => {
+    if (h === g || h.familia !== g.familia || h.zona.antecedencia !== g.zona.antecedencia || h.zona.janela !== g.zona.janela) return false;
+    const passos = (["cvdd", "volume", "percentil"] as const).map((k) => {
+      const lista = k === "cvdd" ? XS : k === "volume" ? KS : PS;
+      const a = g.zona[k];
+      const b = h.zona[k];
+      return a === undefined || b === undefined ? (a === b ? 0 : 99) : Math.abs(lista.indexOf(a) - lista.indexOf(b));
+    });
+    return passos.reduce((s, x) => s + x, 0) === 1;
+  });
+const passamSinais = gradeSinais.filter(passaSinal);
+const comPlato = passamSinais.filter((g) => vizinhos(g).length > 0 && vizinhos(g).every(passaSinal));
+const resumoSinais = [...new Set(gradeSinais.flatMap((g) => g.ciclos.map((c) => c.fundoDoAno)))].sort().map((ano) => {
+  const xs = gradeSinais.map((g) => g.ciclos.find((c) => c.fundoDoAno === ano)).filter((c): c is NonNullable<typeof c> => c !== undefined);
+  const ord = xs.map((c) => c.aVista).sort((a, b) => a - b);
+  return { fundoDoAno: ano, aberto: xs.some((c) => c.aberto), variantes: xs.length, ganham: xs.filter((c) => c.aVista > 1.0001).length, perdem: xs.filter((c) => c.aVista < 0.9999).length, semCompra: xs.filter((c) => c.entrada === null).length, mediana: ord[Math.floor(ord.length / 2)], pior: ord[0], melhor: ord.at(-1)! };
+});
+const porFamilia = [...new Set(gradeSinais.map((g) => g.familia))].map((familia) => {
+  const gs = gradeSinais.filter((g) => g.familia === familia);
+  return { familia, variacoes: gs.length, passam: gs.filter(passaSinal).length, comPlato: comPlato.filter((g) => g.familia === familia).length };
+});
+console.log(`\n  a grade dos sinais de fundo: ${gradeSinais.length} variações (à vista, contra a publicada)`);
+for (const x of resumoSinais) console.log(`    fundo ${x.fundoDoAno}${x.aberto ? " (aberto)" : ""}: ${x.ganham} ganham, ${x.perdem} perdem, ${x.semCompra} não compram; mediana ${pct(x.mediana - 1)}, de ${pct(x.pior - 1)} a ${pct(x.melhor - 1)}`);
+for (const f of porFamilia) console.log(`    ${f.familia.padEnd(18)} ${f.passam} de ${f.variacoes} passam; com platô ${f.comPlato}`);
+for (const g of comPlato.slice(0, 12)) console.log(`      com platô: ${JSON.stringify(g.zona)}  ${g.ciclos.map((c) => `${c.fundoDoAno}${c.aberto ? "*" : ""} ${pct(c.aVista - 1)}`).join("  ")}`);
 console.log(`\n  a grade da zona: ${gradeZona.length} variações (à vista, contra a publicada)`);
 for (const x of resumoZona) console.log(`    fundo ${x.fundoDoAno}${x.aberto ? " (aberto)" : ""}: ${x.ganham} ganham, ${x.perdem} perdem; mediana ${pct(x.mediana - 1)}, de ${pct(x.pior - 1)} a ${pct(x.melhor - 1)}`);
 console.log(`    não perdem em nenhum fundo fechado e ganham em algum: ${semPerder.length}; e também não perdem no de 2026: ${semPerderNem2026.length}`);
@@ -466,7 +548,15 @@ writeFileSync(
       vendida: { regras: REGRAS_VENDIDA, linhas: vendidas, pernas: publicada.pernas, grade: vendidaGrade, final: publicada.final },
       grade: { variacoes: grade.length, posicao, mediana, pior: finais[0], melhor: finais.at(-1), batemSegurar: bate, celulas: grade },
       naVela,
-      zona: { nomeadas: zonaNomeadas, grade: { variacoes: gradeZona.length, resumo: resumoZona, semPerder: semPerder.length, semPerderNem2026: semPerderNem2026.length } },
+      zona: {
+        nomeadas: zonaNomeadas,
+        grade: { variacoes: gradeZona.length, resumo: resumoZona, semPerder: semPerder.length, semPerderNem2026: semPerderNem2026.length },
+        sinais: {
+          post: postRefeito,
+          abaixoDoCvdd,
+          grade: { variacoes: gradeSinais.length, resumo: resumoSinais, porFamilia, passam: passamSinais.length, comPlato: comPlato.map((g) => ({ zona: g.zona, ciclos: g.ciclos })) },
+        },
+      },
     },
     null,
     1,

@@ -17,7 +17,8 @@
  *
  * Rode com: npm run testar-ciclo
  */
-import { agendaDaPublicada, agendaParaOutraMoeda, simularZona, type RegrasZona, diasDasVelas, agendaDasDatas, simularExposicao, REGRAS_CICLO, REGRAS_VENDIDA, emaDiaria, financiamentoDiario, simularComVendida, quedaMaxima, simularAdaptativo, simularCalendario, simularMedia, type DiaBtc, type RegrasCiclo } from "../lib/cicloBtc";
+import { ajusteDoDia, ajustesDePotencia, cvddDiario, GENESE, multiploDeVolume, percentilDoPreco, precoDoPercentil } from "../lib/sinaisDoFundo";
+import { agendaDaPublicada, agendaParaOutraMoeda, simularZona, type FontesZona, type RegrasZona, diasDasVelas, agendaDasDatas, simularExposicao, REGRAS_CICLO, REGRAS_VENDIDA, emaDiaria, financiamentoDiario, simularComVendida, quedaMaxima, simularAdaptativo, simularCalendario, simularMedia, type DiaBtc, type RegrasCiclo } from "../lib/cicloBtc";
 
 let falhas = 0;
 function confere(nome: string, ok: boolean, obtido: string): void {
@@ -353,6 +354,70 @@ console.log("\na zona dos 364 dias");
   const ate42 = s.slice(0, 43);
   const comprada = simularZona(ate42, com(ate42), nenhum, Q, RZ).agora;
   confere("depois de comprar, o agora mostra a compra e nenhuma ordem", comprada?.entrada !== null && dia(comprada?.entrada?.t ?? 0) === 41 && comprada?.ordens.length === 0, comprada?.entrada ? `dia ${dia(comprada.entrada.t)}` : "—");
+
+  // Os três de 04/12 (Emenda 6): cada um lê o que a VÉSPERA já sabia.
+  const comFontes = (serie_: DiaBtc[], z: RegrasZona, fontes: FontesZona) => simularZona(serie_, com(serie_), fontes, z, RZ).entradas.filter((e) => dia(e.topo) === 31);
+  const cvddDe = (t: number) => (dia(t) === 40 ? 66 : dia(t) === 41 ? 999 : 60);
+  const c1 = comFontes(s, { antecedencia: 0, cvdd: 0.1, modo: "qualquer", janela: 0 }, { cvdd: cvddDe });
+  confere("cvdd: limitada no CVDD de ONTEM × 1,1 (66 × 1,1 = 72,6), não no de hoje", c1.length === 1 && dia(c1[0].t) === 41 && Math.abs(c1[0].preco - 72.6) < 1e-9, txt(c1));
+  const c2 = comFontes(s, { antecedencia: 0, cvdd: 0.1, modo: "qualquer", janela: 0 }, {});
+  confere("cvdd sem leitura não compra (não vira zero)", c2.length === 0, txt(c2));
+  const volDe = (t: number) => (dia(t) === 40 ? 6 : 1);
+  const v1 = comFontes(s, { antecedencia: 0, volume: 5, modo: "qualquer", janela: 0 }, { volume: volDe });
+  confere("volume: 6x a média no dia 40 compra na abertura do 41 (80)", v1.length === 1 && dia(v1[0].t) === 41 && v1[0].preco === 80 && v1[0].gatilho === "volume", txt(v1));
+  const v2 = comFontes(s, { antecedencia: 0, volume: 5, modo: "qualquer", janela: 0 }, { volume: (t) => (dia(t) === 41 ? 6 : 1) });
+  confere("o volume do próprio dia 41 só compra no 42 (abertura 72)", v2.length === 1 && dia(v2[0].t) === 42 && v2[0].preco === 72, txt(v2));
+  const pDe = (t: number, p: number) => (p === 0.02 && dia(t) === 41 ? 75 : 10);
+  const p1 = comFontes(s, { antecedencia: 0, percentil: 0.02, modo: "qualquer", janela: 0 }, { percentil: pDe });
+  confere("percentil: limitada na linha do dia (75), executa na vela que passa dela", p1.length === 1 && dia(p1[0].t) === 41 && p1[0].preco === 75, txt(p1));
+  const j1 = comFontes(s, { antecedencia: 0, cvdd: 0.1, volume: 5, percentil: 0.02, modo: "todos", janela: 7 }, { cvdd: cvddDe, volume: volDe, percentil: pDe });
+  confere("os três juntos: volume na abertura, mas só a vela completa → o MAIOR da vela (75)", j1.length === 1 && dia(j1[0].t) === 41 && j1[0].preco === 75, txt(j1));
+  const ate40b = serie(f);
+  const ag2 = simularZona(ate40b, com(ate40b), { cvdd: () => 66, volume: () => 6, percentil: (t, p) => (dia(t) === 41 && p === 0.02 ? 75 : null) }, { antecedencia: 0, cvdd: 0.1, volume: 5, percentil: 0.02, modo: "qualquer", janela: 0 }, RZ).agora;
+  const o2 = (g: string) => ag2?.ordens.find((o) => o.gatilho === g);
+  confere(
+    "agora: CVDD × 1,1 no livro, o volume de hoje já compra amanhã, a linha do percentil de amanhã",
+    Math.abs((o2("cvdd")?.nivel ?? 0) - 72.6) < 1e-9 && o2("volume")?.dispara === true && o2("volume")?.multiplo === 6 && o2("percentil")?.nivel === 75,
+    `${o2("cvdd")?.nivel}, ${o2("volume")?.multiplo}x, ${o2("percentil")?.nivel}`,
+  );
+}
+
+console.log("\nos sinais de fundo (CVDD, volume, lei de potência)");
+{
+  // CVDD: Σ vdd ÷ (idade em dias × 6 mi). Dois dias a partir da gênese, vdd 6 mi e 18 mi → 6e6/(1×6e6) = 1; 24e6/(2×6e6) = 2.
+  const c = cvddDiario([
+    [GENESE, 1, 6e6, 1],
+    [GENESE + DIA, 1, 18e6, 1],
+    [GENESE + 2 * DIA, 1, NaN, 1],
+    [GENESE + 3 * DIA, 1, 6e6, 1],
+  ]);
+  confere("CVDD acumula e divide pela idade × 6 mi", c.get(GENESE) === 1 && c.get(GENESE + DIA) === 2, `${c.get(GENESE)}, ${c.get(GENESE + DIA)}`);
+  confere("um dia ilegível para a soma: o resto fica sem leitura", !c.has(GENESE + 2 * DIA) && !c.has(GENESE + 3 * DIA), [...c.keys()].length + " dias");
+  const vol = multiploDeVolume([...new Array(30).fill(0).map((_, i) => ({ t: i * DIA, volume: 10 })), { t: 30 * DIA, volume: 50 }, { t: 31 * DIA, volume: 10 }]);
+  confere("volume: 50 contra a média 10 dos 30 dias antes = 5x", vol.get(30 * DIA) === 5 && !vol.has(29 * DIA), `${vol.get(30 * DIA)}`);
+  confere("e o dia seguinte já conta o 50 na média (10 ÷ 11,33)", Math.abs((vol.get(31 * DIA) ?? 0) - 10 / (340 / 30)) < 1e-12, `${vol.get(31 * DIA)}`);
+  const buracoV = multiploDeVolume([...new Array(30).fill(0).map((_, i) => ({ t: i * DIA, volume: i === 5 ? 0 : 10 })), { t: 30 * DIA, volume: 50 }]);
+  confere("volume zero na janela é dia sem dado: sem leitura", !buracoV.has(30 * DIA), String(buracoV.get(30 * DIA)));
+  // Lei de potência exata: preço = idade² → a reta tem b = 2 e todo resíduo é zero.
+  const exata = new Array(800).fill(0).map((_, i) => ({ t: GENESE + (i + 100) * DIA, fecho: (i + 101) ** 2 }));
+  const aj = ajustesDePotencia(exata);
+  const t801 = GENESE + 900 * DIA;
+  confere("lei de potência: o primeiro ajuste só sai com 730 dias", aj[0]?.ate === exata[729].t, aj[0] ? dia(aj[0].ate) + "" : "nenhum");
+  confere("e acha a reta (b = 2)", Math.abs((aj[0]?.b ?? 0) - 2) < 1e-9, `b ${aj[0]?.b}`);
+  confere("o dia lê o ajuste da VÉSPERA, não o do próprio fechamento", ajusteDoDia(aj, exata[729].t) === null && ajusteDoDia(aj, exata[730].t) === aj[0], "");
+  const linha = precoDoPercentil(aj, t801, 0.5);
+  confere("a linha do percentil 50 é a própria reta (901²)", linha !== null && Math.abs(linha / 901 ** 2 - 1) < 1e-9, `${linha}`);
+  const ruido = new Array(1000).fill(0).map((_, i) => ({ t: GENESE + (i + 100) * DIA, fecho: (i + 101) ** 2 * (i % 2 ? 1.1 : 1 / 1.1) }));
+  const aj2 = ajustesDePotencia(ruido);
+  const tt = ruido[900].t;
+  const meio = (i: number) => (i + 101) ** 2;
+  confere(
+    "com ruído de ±10%: abaixo de tudo é percentil 0, acima de tudo 1",
+    percentilDoPreco(aj2, tt, meio(900) / 2) === 0 && percentilDoPreco(aj2, tt, meio(900) * 2) === 1,
+    `${percentilDoPreco(aj2, tt, meio(900) / 2)}, ${percentilDoPreco(aj2, tt, meio(900) * 2)}`,
+  );
+  const mudaFuturo = ruido.map((p, i) => (i >= 900 ? { ...p, fecho: p.fecho * 50 } : p));
+  confere("mexer no dia e no futuro não muda a linha do dia", precoDoPercentil(ajustesDePotencia(mudaFuturo), tt, 0.02) === precoDoPercentil(aj2, tt, 0.02), "");
 }
 
 console.log("\nlixo e queda");

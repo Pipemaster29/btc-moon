@@ -9,11 +9,14 @@ import type { PontoCiclo } from "@/components/CurvaCiclo";
 import { getBitcoinAnalysis } from "@/lib/bitcoin";
 import { getCandles } from "@/lib/bitstamp";
 import { montarGraficoCiclo } from "@/lib/graficoCiclo";
-import { agendaDaPublicada, diasDasVelas, quedaMaxima, simularCalendario, simularComVendida, simularExposicao, simularSegurar, simularZona, ZONAS_DO_FUNDO } from "@/lib/cicloBtc";
+import { agendaDaPublicada, type FontesZona, diasDasVelas, quedaMaxima, simularCalendario, simularComVendida, simularExposicao, simularSegurar, simularZona, ZONA_CVDD, ZONAS_DO_FUNDO } from "@/lib/cicloBtc";
 import EstudoMoedaPanel, { type EstudoMoeda } from "@/components/EstudoMoedaPanel";
 import VixPanel, { type MedicaoVix } from "@/components/VixPanel";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { gunzipSync } from "node:zlib";
+import CvddPanel, { type DadosCvdd } from "@/components/CvddPanel";
+import { ajustesDePotencia, cvddDiario, lerCapitulacoes, multiploDeVolume, precoDoPercentil, resumirTsvDeBlocos, serieParaPotencia, urlDoDia, type LinhaCdd } from "@/lib/sinaisDoFundo";
 import { getLiquidez } from "@/lib/liquidez";
 
 function formatUsd(value: number): string {
@@ -96,6 +99,36 @@ async function getMedo(): Promise<Record<string, number> | null> {
   }
 }
 
+/**
+ * O CDD diário (`scripts/baixar-cdd.mts`, gravado no `main`) e, por cima, os
+ * dias que faltam até ontem, lidos ao vivo dos mesmos arquivos públicos da
+ * Blockchair (até 14, com cache de uma hora). O CVDD ACUMULA: um dia que não
+ * vem para a leitura ali, e o CVDD fica no último dia inteiro — nunca com um
+ * buraco no meio. Sem o arquivo, nulo, e a zona do CVDD diz que não sabe.
+ */
+async function getCdd(): Promise<{ linhas: LinhaCdd[]; ate: number; aoVivo: number } | null> {
+  try {
+    const arq = JSON.parse(await readFile(path.join(process.cwd(), "data", "btc-cdd-diario.json"), "utf8")) as { dias: LinhaCdd[] };
+    const linhas = [...arq.dias];
+    const hoje = Math.floor(Date.now() / 1000 / 86_400) * 86_400;
+    let aoVivo = 0;
+    for (let t = linhas.at(-1)![0] + 86_400; t < hoje && aoVivo < 14; t += 86_400) {
+      try {
+        const r = await fetch(urlDoDia(t), { next: { revalidate: 3600 } });
+        if (!r.ok) break;
+        const d = resumirTsvDeBlocos(gunzipSync(Buffer.from(await r.arrayBuffer())).toString("utf8"), t);
+        linhas.push([t, d.cdd, d.vdd, d.preco]);
+        aoVivo++;
+      } catch {
+        break;
+      }
+    }
+    return { linhas, ate: linhas.at(-1)![0], aoVivo };
+  } catch {
+    return null;
+  }
+}
+
 /** As altcoins nas datas do BTC, geradas à mão (`scripts/ciclo-altcoins.mts`) e guardadas no `main`. */
 async function getAltcoinsCiclo(): Promise<AltcoinsCiclo | null> {
   try {
@@ -136,15 +169,49 @@ function semanal(curva: { t: number; patrimonio: number }[], manter: Set<number>
  */
 async function getCiclo() {
   try {
-    const [velas, taxa, medo] = await Promise.all([getCandles("1d"), getFinanciamento(), getMedo()]);
+    const [velas, taxa, medo, cdd] = await Promise.all([getCandles("1d"), getFinanciamento(), getMedo(), getCdd()]);
     const dias = diasDasVelas(velas);
     const vendida = simularComVendida(dias, undefined, undefined, taxa);
+    // Os sinais de fundo (CVDD, volume, lei de potência): o que a zona lê além das velas, e "não sei" quando falta.
+    const cvdd = cdd ? cvddDiario(cdd.linhas) : null;
+    const volMult = multiploDeVolume(dias);
+    const ajustes = cdd ? ajustesDePotencia(serieParaPotencia(cdd.linhas, dias)) : null;
+    const fontes: FontesZona = {
+      medo: medo ? (t) => medo[new Date(t * 1000).toISOString().slice(0, 10)] : undefined,
+      cvdd: cvdd ? (t) => cvdd.get(t) : undefined,
+      volume: (t) => volMult.get(t),
+      percentil: ajustes ? (t, p) => precoDoPercentil(ajustes, t, p) : undefined,
+    };
     const adaptativo = vendida.base;
     const calendario = simularCalendario(dias);
     const segurar = simularSegurar(dias);
     const operacoes = new Set([...adaptativo.marcas, ...calendario.marcas].map((m) => m.t));
     // A zona dos 364 dias, cada regra uma vez: o "agora" vai para o painel, as entradas para o gráfico.
-    const zonas = medo ? ZONAS_DO_FUNDO.map((z) => ({ nome: z.nome, r: simularZona(dias, vendida, (t) => medo[new Date(t * 1000).toISOString().slice(0, 10)], z.zona) })) : null;
+    const zonas = ZONAS_DO_FUNDO.map((z) => ({ nome: z.nome, zona: z.zona, r: simularZona(dias, vendida, fontes, z.zona) }));
+    const ultimo = dias.at(-1)!;
+    // A regra com a compra antecipada pelo CVDD (Emenda 6): a nomeada de 10%, contada em ordens como a publicada.
+    const zonaCvdd = zonas.find((z) => z.zona === ZONA_CVDD);
+    const dadosCvdd: DadosCvdd | null =
+      cdd && cvdd
+        ? {
+            serie: dias
+              .filter((d, i) => (i % 7 === 0 || i === dias.length - 1) && cvdd.has(d.t))
+              .map((d) => ({ t: d.t, c: Number(d.fecho.toPrecision(6)), v: Number(cvdd.get(d.t)!.toPrecision(6)) })),
+            capitulacoes: lerCapitulacoes(dias, cvdd, volMult, ajustes),
+            hoje: cvdd.has(ultimo.t) ? { t: ultimo.t, fecho: ultimo.fecho, cvdd: cvdd.get(ultimo.t)!, volume: volMult.get(ultimo.t) ?? null } : null,
+            ate: cdd.ate,
+            aoVivo: cdd.aoVivo,
+            regra: zonaCvdd
+              ? {
+                  margem: zonaCvdd.zona.cvdd!,
+                  entradas: zonaCvdd.r.entradas.map((e) => ({ t: e.t, preco: e.preco })),
+                  agora: zonaCvdd.r.agora,
+                  aVista: simularExposicao(dias, zonaCvdd.r.agenda(true), taxa).final,
+                  comVendida: simularExposicao(dias, zonaCvdd.r.agenda(), taxa).final,
+                }
+              : null,
+          }
+        : null;
     const marcas: MarcaCiclo[] = [
       ...adaptativo.marcas.map((m) => ({ t: m.t, tipo: m.tipo })),
       ...calendario.marcas.map((m) => ({ t: m.t, tipo: m.tipo === "compra" ? ("cal-compra" as const) : ("cal-venda" as const) })),
@@ -171,17 +238,18 @@ async function getCiclo() {
       ],
       precoAgora: dias.at(-1)!.fecho,
       // Os gráficos das operações: o mapa desde 2013 e o zoom de cada uma, com o motivo que o motor gravou.
-      grafico: montarGraficoCiclo(dias, vendida, zonas?.map((z) => z.r.entradas) ?? []),
+      grafico: montarGraficoCiclo(dias, vendida, zonas.map((z) => z.r.entradas), undefined, cvdd ?? undefined),
+      cvdd: dadosCvdd,
       // A zona dos 364 dias: o que cada gatilho fez neste fundo e o que fica no livro para a vela de hoje.
-      zona: medo && zonas
-        ? {
-            medoHoje: (() => {
+      zona: {
+        medoHoje: medo
+          ? (() => {
               const hoje = Object.keys(medo).sort().at(-1)!;
               return { dia: hoje, valor: medo[hoje] };
-            })(),
-            linhas: zonas.map((z) => ({ nome: z.nome, agora: z.r.agora })),
-          }
-        : null,
+            })()
+          : null,
+        linhas: zonas.map((z) => ({ nome: z.nome, agora: z.r.agora })),
+      },
     };
   } catch {
     return null;
@@ -266,6 +334,7 @@ export default async function Home() {
               ultimoDia={ciclo.ultimoDia}
               zona={ciclo.zona}
               grafico={ciclo.grafico}
+              cvdd={ciclo.cvdd ? <CvddPanel d={ciclo.cvdd} publicada={{ aVista: ciclo.ordens.finalAVista, comVendida: ciclo.ordens.finalComVendida }} sinais={medicaoCiclo?.zona?.sinais ?? null} /> : null}
             />
           )}
 

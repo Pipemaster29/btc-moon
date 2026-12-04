@@ -199,3 +199,73 @@ candidato é US$ 50.713 (402 dias depois do topo de 27/10/2025) e a compra fica
 no livro a US$ 60.856 para a vela de 04/12. Se a vela fizer mínima nova, o
 candidato desce e a ordem desce junto no fechamento. A vendida segue aberta
 desde 31/10/2025 a US$ 108.307.
+
+## Emenda 6 (04/12/2026, antes de medir): CVDD, volume de capitulação e percentil
+
+A pedido ("coloque isso no algoritmo das datas também"), sobre um post de
+04/12/2026: o BTC nunca fechou uma hora abaixo do CVDD, e o fundo de 03/12
+parou 4,5% acima dele; o volume do dia foi 7,8 vezes o normal; o fechamento de
+02/12 ficou no percentil 1,5 de um modelo de lei de potência. Três gatilhos
+novos para a zona dos 364 dias (`simularZona`), cada um como ordem que existia
+antes da vela, escritos aqui antes da medição:
+
+- **`cvdd`**: ordem limitada no CVDD do fechamento da véspera × (1 + x). O
+  CVDD é a soma, desde a gênese, do CDD × preço de cada dia (os arquivos
+  diários públicos da Blockchair, sem chave) ÷ (idade em dias × 6 milhões).
+- **`volume`**: o volume da Bitstamp no dia ≥ k × a média dos 30 dias antes
+  → compra na abertura seguinte. O post soma cinco corretoras de hora em hora;
+  aqui é uma, no dia UTC.
+- **`percentil`**: ordem limitada no preço do percentil p de uma lei de
+  potência (log do preço contra log dos dias desde a gênese), ajustada só com
+  os fechamentos até a véspera (Blockchair antes de 08/2011, Bitstamp depois),
+  refeita a cada 30 dias. Não é o modelo do post, que é próprio.
+
+As nomeadas, com os números redondos do post: CVDD até 10% acima; volume de 5
+vezes; percentil 2%; os três juntos em 7 dias; e os três com o medo ≤ 24 em 7
+dias. A grade: x em 3, 5, 10, 15 e 20%; k em 3, 4, 5, 6 e 8; p em 0,5, 1, 2, 5
+e 10%; os juntos em janelas de 3, 7 e 14 dias; as três aberturas de antes (0,
+15 e 30 dias de antecedência).
+
+**Critério**, o mesmo da zona: à vista contra a publicada, período a período.
+Uma variação passa se não perde em nenhum dos três fundos fechados (2015,
+2018, 2022), ganha em pelo menos um, e os vizinhos dela na grade também passam
+(platô). O fundo de agora é lido à parte: aberto, não decide. E a medição
+mostra, ao lado, o que o post afirma refeito com estes dados — a menor
+distância do CVDD, o maior volume e o menor percentil de cada fundo —, porque
+o CVDD foi calibrado pelo autor olhando os fundos que já tinham acontecido, e
+um piso desenhado para passar embaixo dos fundos passa embaixo dos fundos.
+
+**Resultado (04/12/2026, `npm run medir-ciclo`).** Antes da grade, o CVDD
+refeito: US$ 49.126 contra os 49.120 do post em 02/12/2026, e 15.086 contra
+15.100 em 11/2022 — a fonte e a conta batem. Em 5.587 fechamentos diários da
+Bitstamp, nenhum abaixo dele; duas mínimas furaram (−2,6% em 14/01/2015, −6,2%
+em 13/03/2020). O fechamento diário mais perto em cada fundo: +9,5% (2015),
++8,8% (2018), +18,2% (2020, que não é fundo de ciclo), +4,5% (2022) e +7,1%
+(03/12/2026); o post, de hora em hora, chega mais perto.
+
+- **CVDD: passa.** 12 de 15 variações passam, 9 com platô (3%, 5% e 10%, nas
+  três aberturas). A nomeada, 10%, comprou em 14/01/2015 a US$ 172 (+6,9%
+  contra a compra parada, que saiu a 184), 16/12/2018 a 3.181 (+20,5%),
+  14/11/2022 a 16.300 (+14,5%) e 03/12/2026 a 54.038 (−2,5% no último
+  fechamento, aberto). A de 15% passa sem platô: a vizinha de 20% comprou em
+  2015 a US$ 188, acima da parada, e perde 2%. As de 3% e 5% não alcançaram
+  2018 (o fechamento mais perto foi +8,8%) e compraram 2022 mais tarde e mais
+  barato (+20,2% e +17,9%).
+- **Volume: reprova.** 4 de 15 passam, 2 com platô, todas por +0,7% em 2022
+  só. O pico da Bitstamp veio antes de a zona abrir em 2018 (20/11, 7,6x) e em
+  2022 (08/11, 8,4x); em 01/2015 o hack deixa a média de 30 dias sem fechar.
+- **Percentil: reprova.** 0 de 15. A lei de potência ajustada só com o
+  passado põe os fundos nos percentis 33 a 65, não no 1 a 2 do modelo do post,
+  que é próprio e ajustado sobre a história inteira. Esta versão não reproduz
+  aquele modelo, e o teste dele fica sem fazer.
+- **Os três juntos: 0 de 243**, e com o medo, 0 de 9 — o percentil nunca chega.
+
+**O que fica.** A publicada não muda (US$ 58,9 mi à vista; o juiz é o mesmo).
+A página mostra, ao lado, a regra com a compra pelo CVDD + 10% (US$ 84,8 mi à
+vista, 357 mi com a vendida), com três ressalvas escritas: em 2018 e 2022 a
+de 10% comprou no primeiro dia da zona, como o medo, e o ganho ali é da data;
+o mérito próprio dela é 2015 e agora, quando esperou; e a escala do CVDD (os 6
+milhões) foi escolhida pelo autor olhando os fundos de 2015 e 2018, que estão
+dentro da amostra dele. São três fundos; o juiz da compra pelo CVDD é o
+próximo, e a leitura de agora (comprou a US$ 54.038; a parada está a 60.856)
+é a primeira fora da amostra.
