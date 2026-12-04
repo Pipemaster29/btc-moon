@@ -912,10 +912,14 @@ function StatusAoVivo({ s }: { s: EstadoCicloVivo }) {
  * 03/12/2026 (5.587 dias com CVDD): duas, e nas duas o dia fechou acima dele.
  * Nenhum FECHAMENTO abaixo. Medido em 04/12 (`npm run medir-ciclo`,
  * `abaixoDoCvdd`); a tela usa para dizer o que um furo de hoje significa.
+ *
+ * As distâncias são contra o CVDD da VÉSPERA, o mesmo que a tela compara com a
+ * vela de hoje e que a ordem da zona lê. `abaixoDoCvdd` compara com o do próprio
+ * dia (−2,6% e +9,5%; −6,2% e +37,0%): a contagem sai igual nas duas leituras.
  */
 const FUROS_DO_CVDD = [
-  { t: Date.UTC(2015, 0, 14) / 1000, minima: -0.026, fecho: 0.095 },
-  { t: Date.UTC(2020, 2, 13) / 1000, minima: -0.062, fecho: 0.37 },
+  { t: Date.UTC(2015, 0, 14) / 1000, minima: -0.025, fecho: 0.097 },
+  { t: Date.UTC(2020, 2, 13) / 1000, minima: -0.06, fecho: 0.372 },
 ];
 const DIAS_COM_CVDD = 5_587;
 
