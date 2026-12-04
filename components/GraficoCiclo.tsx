@@ -33,9 +33,11 @@
  * tooltip.
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import type { DiaZoom, GraficoCiclo as Grafico, OperacaoGrafico, Quadro } from "@/lib/graficoCiclo";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { DiaZoom, GraficoCiclo as Grafico, MarcaZona, OperacaoGrafico, Quadro } from "@/lib/graficoCiclo";
 import type { GatilhoZona } from "@/lib/cicloBtc";
+import { cicloAoVivo, type LeituraAoVivo } from "@/lib/velaDeHoje";
+import { useCicloVivo, type EstadoCicloVivo } from "./cicloVivo";
 
 const DIA = 86_400;
 const TEMA = "[--c-c:#2a78d6] dark:[--c-c:#3987e5] [--c-v:#eb6834] dark:[--c-v:#d95926] [--c-g:#898781] dark:[--c-g:#8f8e88] [--c-cv:#1baf7a] dark:[--c-cv:#199e70]";
@@ -47,6 +49,8 @@ const usd = (v: number) => `US$ ${v.toLocaleString("pt-BR", { minimumFractionDig
 const data = (t: number) => new Date(t * 1000).toLocaleDateString("pt-BR", { timeZone: "UTC" });
 const pct = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toLocaleString("pt-BR", { maximumFractionDigits: Math.abs(v) < 0.1 ? 1 : 0 })}%`;
 const num = (v: number, casas = 0) => v.toLocaleString("pt-BR", { maximumFractionDigits: casas });
+/** A hora UTC de um instante em segundos, com os segundos: o relógio do negócio. */
+const hora = (t: number) => new Date(t * 1000).toISOString().slice(11, 19);
 const comprou = (o: { tipo: OperacaoGrafico["tipo"] }) => o.tipo === "compra" || o.tipo === "topo falso";
 const cor = (compra: boolean) => (compra ? "var(--c-c)" : "var(--c-v)");
 
@@ -114,7 +118,7 @@ function passoBonito(bruto: number): number {
 function Dica({ x, W, children }: { x: number; W: number; children: React.ReactNode }) {
   return (
     <div
-      className="pointer-events-none absolute top-1 z-10 max-w-[260px] rounded-lg border border-black/10 dark:border-white/15 bg-zinc-50/95 dark:bg-black/95 px-3 py-2 text-xs shadow-sm"
+      className="pointer-events-none absolute top-1 z-10 w-max max-w-[260px] rounded-lg border border-black/10 dark:border-white/15 bg-zinc-50/95 dark:bg-black/95 px-3 py-2 text-xs shadow-sm"
       style={{ left: `${(x / W) * 100}%`, transform: x > W / 2 ? "translateX(-106%)" : "translateX(6%)" }}
     >
       {children}
@@ -345,10 +349,14 @@ function Zoom({ q, g }: { q: Quadro; g: Grafico }) {
   const [mira, setMira] = useState<number | null>(null);
   const largo = W >= 600;
   const H = largo ? 340 : 290;
-  const G = { esq: largo ? 64 : 46, dir: 12, topo: 36, base: 24 };
   const dias = q.dias;
   const agora = q.id === "agora";
-  // No quadro de agora, uma casa a mais à direita: a vela de hoje, aberta, com a ordem que está no livro para ela.
+  // Ao vivo, a última vela do quadro é a de HOJE, aberta, e a casa a mais é amanhã. Sem ela, a casa a mais é hoje.
+  const aoVivo = agora && g.agora.aoVivo !== null && dias.at(-1)?.t === g.agora.aoVivo.t;
+  const iHoje = aoVivo ? dias.length - 1 : -1;
+  // A etiqueta do preço de agora mora à direita do gráfico, como numa tela de corretora.
+  const G = { esq: largo ? 64 : 46, dir: aoVivo ? (largo ? 62 : 50) : 12, topo: 36, base: 24 };
+  // No quadro de agora, uma casa a mais à direita, com a ordem que está no livro para ela.
   const casas = dias.length + (agora ? 1 : 0);
   const largura = W - G.esq - G.dir;
   const altura = H - G.topo - G.base;
@@ -633,9 +641,19 @@ function Zoom({ q, g }: { q: Quadro; g: Grafico }) {
           );
         })}
 
-        {/* Hoje: a vela ainda aberta, com a ordem que está no livro para ela. */}
-        {agora && ordemDeHoje !== null && (
+        {/* Ao vivo: a vela de hoje, aberta, marcada; o que ela fez até agora é o que está desenhado nela. */}
+        {aoVivo && (
           <g>
+            <rect x={x0(iHoje)} y={G.topo} width={banda} height={altura} className="fill-black/[0.06] dark:fill-white/[0.08]" />
+            <text x={xc(iHoje)} y={G.topo - 10} textAnchor="end" className="fill-black/70 dark:fill-white/75" fontSize="10.5" fontWeight="600">
+              hoje, aberta
+            </text>
+          </g>
+        )}
+
+        {/* A casa a mais: hoje (a ordem no livro para ela) ou, ao vivo, amanhã (a ordem se a vela fechasse agora). */}
+        {agora && ordemDeHoje !== null && (
+          <g opacity={aoVivo ? 0.7 : 1}>
             <rect x={x0(dias.length)} y={G.topo} width={banda} height={altura} className="fill-black/[0.04] dark:fill-white/[0.06]" />
             <line
               x1={x0(dias.length) - banda}
@@ -644,7 +662,7 @@ function Zoom({ q, g }: { q: Quadro; g: Grafico }) {
               y2={py(ordemDeHoje)}
               stroke={cor(g.agora.procura === "fundo")}
               strokeWidth="2"
-              strokeDasharray="5 4"
+              strokeDasharray={aoVivo ? "2 3" : "5 4"}
             />
             <text
               x={x0(dias.length) - 4}
@@ -656,7 +674,24 @@ function Zoom({ q, g }: { q: Quadro; g: Grafico }) {
               fontSize="10.5"
               fontWeight="600"
             >
-              {g.agora.parada !== null ? `ordem para hoje: ${g.agora.procura === "fundo" ? "compra" : "venda"} a ${usd(ordemDeHoje)}` : `fechar além de ${usd(ordemDeHoje)}`}
+              {aoVivo
+                ? largo
+                  ? `amanhã, se fechar agora: ${g.agora.parada !== null ? `${g.agora.procura === "fundo" ? "compra" : "venda"} a ` : "fechar além de "}${usd(ordemDeHoje)}`
+                  : `amanhã: ${usd(ordemDeHoje)}`
+                : g.agora.parada !== null
+                  ? `ordem para hoje: ${g.agora.procura === "fundo" ? "compra" : "venda"} a ${usd(ordemDeHoje)}`
+                  : `fechar além de ${usd(ordemDeHoje)}`}
+            </text>
+          </g>
+        )}
+
+        {/* O preço de agora, na etiqueta da direita. */}
+        {aoVivo && (
+          <g>
+            <line x1={x0(iHoje)} x2={W - G.dir} y1={py(dias[iHoje].c)} y2={py(dias[iHoje].c)} className="stroke-black/70 dark:stroke-white/75" strokeWidth="1" strokeDasharray="1 2" />
+            <rect x={W - G.dir + 2} y={py(dias[iHoje].c) - 8} width={G.dir - 4} height={16} rx={3} className="fill-black/80 dark:fill-white/85" />
+            <text x={W - G.dir / 2} y={py(dias[iHoje].c) + 3.5} textAnchor="middle" className="fill-white dark:fill-black tabular-nums" fontSize="10" fontWeight="700">
+              {num(dias[iHoje].c)}
             </text>
           </g>
         )}
@@ -669,11 +704,13 @@ function Zoom({ q, g }: { q: Quadro; g: Grafico }) {
         <Dica x={xc(mira)} W={W}>
           {dm ? (
             <>
-              <p className="text-black/50 dark:text-white/50 tabular-nums">{data(dm.t)}</p>
+              <p className="text-black/50 dark:text-white/50 tabular-nums">
+                {mira === iHoje ? `hoje, ${data(dm.t)} — aberta, lida até ${hora(g.agora.aoVivo!.ate)} UTC` : data(dm.t)}
+              </p>
               <p className="tabular-nums mt-0.5">
                 abre {usd(dm.a)} · máx {usd(dm.h)}
                 <br />
-                mín {usd(dm.l)} · <b>fecha {usd(dm.c)}</b>
+                mín {usd(dm.l)} · <b>{mira === iHoje ? "agora" : "fecha"} {usd(dm.c)}</b>
               </p>
               {dm.e !== null && <p className="text-black/60 dark:text-white/60 tabular-nums">EMA 200: {usd(dm.e)}</p>}
               {dm.cv !== null && cvPerto && (
@@ -713,14 +750,26 @@ function Zoom({ q, g }: { q: Quadro; g: Grafico }) {
               ))}
             </>
           ) : (
-            <>
-              <p className="text-black/50 dark:text-white/50">hoje, vela aberta</p>
-              {ordemDeHoje !== null && (
-                <p className="tabular-nums mt-0.5">
-                  {g.agora.parada !== null ? `ordem parada no livro: ${g.agora.procura === "fundo" ? "compra" : "venda"} a ${usd(ordemDeHoje)}` : `decide no fechamento: ${usd(ordemDeHoje)}`}
-                </p>
-              )}
-            </>
+            aoVivo ? (
+              <>
+                <p className="text-black/50 dark:text-white/50">amanhã — se a vela de hoje fechasse agora</p>
+                {ordemDeHoje !== null && (
+                  <p className="tabular-nums mt-0.5">
+                    {g.agora.parada !== null ? `ordem parada: ${g.agora.procura === "fundo" ? "compra" : "venda"} a ${usd(ordemDeHoje)}` : `decide no fechamento: ${usd(ordemDeHoje)}`}
+                  </p>
+                )}
+                <p className="text-black/60 dark:text-white/60 mt-0.5">provisório: só vale às 00h UTC</p>
+              </>
+            ) : (
+              <>
+                <p className="text-black/50 dark:text-white/50">hoje, vela aberta</p>
+                {ordemDeHoje !== null && (
+                  <p className="tabular-nums mt-0.5">
+                    {g.agora.parada !== null ? `ordem parada no livro: ${g.agora.procura === "fundo" ? "compra" : "venda"} a ${usd(ordemDeHoje)}` : `decide no fechamento: ${usd(ordemDeHoje)}`}
+                  </p>
+                )}
+              </>
+            )
           )}
         </Dica>
       )}
@@ -834,6 +883,141 @@ function TextoDeAgora({ g }: { g: Grafico }) {
   );
 }
 
+/** Por onde a vela de hoje está chegando, e de quando é o último negócio. Sem ela, diz que o gráfico é o do último fechamento. */
+function StatusAoVivo({ s }: { s: EstadoCicloVivo }) {
+  if (s.estado === "buscando" || (s.estado === "ao vivo" && !s.vela)) {
+    return <p className="text-xs text-black/55 dark:text-white/55">{s.estado === "buscando" ? "Ligando a vela de hoje da Bitstamp…" : "Virou o dia: lendo a vela nova…"}</p>;
+  }
+  if (!s.vela) {
+    return <p className="text-xs text-[#8a5a00] dark:text-[#F0B90B]">⚠ Sem a vela de hoje da Bitstamp agora: o gráfico é o do último fechamento.</p>;
+  }
+  return (
+    <p className="text-xs text-[#0a7d43] dark:text-[#0ECB81] flex flex-wrap items-center gap-x-1.5">
+      <span className="relative inline-flex h-2 w-2" aria-hidden>
+        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-current opacity-60" />
+        <span className="relative inline-flex rounded-full h-2 w-2 bg-current" />
+      </span>
+      <b>AO VIVO</b>
+      <span>
+        {s.canal === "websocket" ? "· negócio a negócio, direto da Bitstamp" : "· pela consulta, de 15 em 15 s"}
+        {s.negocio ? ` · último negócio às ${hora(s.negocio.t)} UTC, a ${usd(s.negocio.preco)}` : ""}
+        {s.estado === "sem resposta" ? " · a última consulta falhou" : ""}
+      </span>
+    </p>
+  );
+}
+
+/** A busca do fundo (ou do topo) na vela de hoje: o que já valeu e o que é provisório até as 00h UTC. */
+function TextoAoVivo({ g, l, s }: { g: Grafico; l: LeituraAoVivo; s: EstadoCicloVivo }) {
+  const v = l.vela;
+  const preco = v.fecho;
+  const fundo = l.procura === "fundo";
+  const resta = Math.max(0, v.t + DIA - v.ate);
+  const fator = num(fundo ? 1 + g.subida : 1 - g.queda, 1);
+  const fundoNovo = fundo && !l.executou && l.candidatoAgora !== null && l.candidatoAgora.t === v.t;
+  return (
+    <div className="text-sm flex flex-col gap-1.5">
+      <StatusAoVivo s={s} />
+      <p>
+        <b>A vela de hoje, {data(v.t)}, ainda aberta:</b> {v.abre !== undefined ? `abriu a ${usd(v.abre)}, ` : ""}máxima {usd(v.alta)}, mínima{" "}
+        {usd(v.baixa)}, agora {usd(preco)}
+        {v.abre !== undefined ? ` (${pct(preco / v.abre - 1)} no dia)` : ""}. Fecha às 00h UTC (21h de Brasília), daqui a {Math.floor(resta / 3600)} h{" "}
+        {Math.floor((resta % 3600) / 60)} min.
+      </p>
+      {l.executou ? (
+        <p className="rounded-md border border-black/15 dark:border-white/20 px-3 py-2">
+          <b>
+            A ordem parada executou nesta vela: {l.executou.tipo} a {usd(l.executou.preco)}
+          </b>{" "}
+          — a máxima chegou a {usd(l.executou.nivel)}, o nível que estava no livro. Isto já vale: a ordem foi feita dentro da vela, ao preço do
+          nível{g.escorregada > 0 ? ` com ${num(g.escorregada * 100, 1)}% de escorregada` : ""}, e nenhum fechamento a desfaz
+          {l.executou.tipo === "compra" ? "; a vendida fechou no mesmo preço" : ""}. A regra passa a procurar o {fundo ? "topo" : "fundo"}.
+        </p>
+      ) : l.ordemDeHoje ? (
+        <p>
+          <b>Ordem parada no livro para hoje: compra a {usd(l.ordemDeHoje.nivel)}</b>
+          {l.candidatoOntem ? ` — o fundo de ${data(l.candidatoOntem.t)} (${usd(l.candidatoOntem.preco)}) × ${fator}` : ""}, armada no fechamento de ontem.
+          Executa no instante em que um negócio da Bitstamp chegar lá: faltam <b>{pct(l.ordemDeHoje.nivel / preco - 1)}</b> do preço de agora, e a
+          máxima de hoje, {usd(v.alta)}, ficou {num((1 - v.alta / l.ordemDeHoje.nivel) * 100)}% abaixo dele.
+        </p>
+      ) : (
+        <p>
+          <b>
+            {fundo ? "Procurando o fundo" : "Comprado, procurando o topo"}
+            {g.agora.gatilho !== null ? `: ${fundo ? "compra" : "vende"} se um fechamento ficar ${fundo ? "acima" : "abaixo"} de ${usd(g.agora.gatilho)}` : ""}.
+          </b>{" "}
+          Essa ordem não fica no livro: só o fechamento das 00h UTC decide, e ela sai na abertura seguinte.
+        </p>
+      )}
+      {fundoNovo && l.candidatoOntem && (
+        <p>
+          <b>
+            A mínima de hoje, {usd(v.baixa)}, está abaixo do fundo de ontem ({usd(l.candidatoOntem.preco)}): o fundo anda para hoje.
+          </b>{" "}
+          Se a vela fechasse agora, a ordem de amanhã cairia para <b>{usd(l.ordemDeAmanha ?? NaN)}</b> ({usd(v.baixa)} × {fator}). É provisório: o
+          nível só fica no livro às 00h UTC, e cada mínima nova até lá o baixa de novo.
+        </p>
+      )}
+      {fundo && !l.executou && !fundoNovo && l.candidatoAgora && l.ordemDeAmanha !== null && (
+        <p>
+          A mínima de hoje ({usd(v.baixa)}) não passou do fundo de {data(l.candidatoAgora.t)} ({usd(l.candidatoAgora.preco)}): se a vela fechar assim, a
+          ordem de amanhã continua a {usd(l.ordemDeAmanha)}.
+        </p>
+      )}
+      {l.seFecharAgora && (
+        <p className="rounded-md border border-black/15 dark:border-white/20 px-3 py-2">
+          <b>
+            Se a vela fechasse agora, o fechamento de {usd(l.seFecharAgora.fecho)} decidiria: {l.seFecharAgora.tipo}
+          </b>
+          , na abertura de amanhã. Provisório: o preço ainda anda até as 00h UTC, e só o fechamento decide.
+        </p>
+      )}
+      {l.vendida && (
+        <p>
+          Vendido 1x desde {data(l.vendida.de)}, a {usd(l.vendida.entrada)}: {pct(1 - preco / l.vendida.entrada)} de preço a favor agora.
+        </p>
+      )}
+      <p className="text-xs text-black/55 dark:text-white/55">
+        A última vela do gráfico é a de hoje, andando a cada negócio; a casa depois dela é amanhã. O motor é o mesmo do servidor, refeito aqui no
+        navegador desde 2013 a cada 1,5 s com as velas da Bitstamp — a mesma fonte da regra, em dólar. O que executou dentro da vela vale; o que
+        depende do fechamento (o fundo de hoje, a ordem de amanhã, “se fechar agora”) é provisório até as 00h UTC. Os losangos são onde a zona dos
+        364 dias teria comprado: em cinza os gatilhos que reprovaram, em aqua a limitada no CVDD + 10%, a única que passou.
+      </p>
+    </div>
+  );
+}
+
+/**
+ * A busca ao vivo: o motor do ciclo rodado no navegador com a vela de hoje
+ * (`lib/velaDeHoje.ts`, `components/cicloVivo.ts`). O CVDD e a zona dos 364
+ * dias não são refeitos aqui — o CVDD de hoje só existe quando o dia fecha, e a
+ * zona é leitura para comparar —, então vêm do gráfico do servidor, dia a dia;
+ * conferido em 04/12 que, com o último dia fechado no lugar da vela, o
+ * gráfico sai igual ao do servidor, caractere por caractere. Sem a vela de
+ * hoje, fica o do servidor.
+ */
+function useBuscaAoVivo(doServidor: Grafico): { g: Grafico; leitura: LeituraAoVivo | null; s: EstadoCicloVivo } {
+  const s = useCicloVivo();
+  const doMesmoDia = useMemo(() => {
+    const cv = new Map<number, number>();
+    const zona = new Map<number, MarcaZona>();
+    for (const q of doServidor.quadros) {
+      for (const d of q.dias) if (d.cv !== null) cv.set(d.t, d.cv);
+      for (const z of q.zona) zona.set(z.t, z);
+    }
+    return { cv, zona: [...zona.values()] };
+  }, [doServidor]);
+  const vivo = useMemo(() => {
+    // A leitura tem de estar à frente do servidor: uma vela que o servidor já leu fechada não é "hoje".
+    if (!s.fechados || !s.vela || !s.taxa || s.vela.t <= doServidor.agora.ultimoDia) return null;
+    const r = cicloAoVivo(s.fechados, s.vela, s.taxa, [], doMesmoDia.cv);
+    if (!r) return null;
+    const quadros = r.grafico.quadros.map((q) => ({ ...q, zona: doMesmoDia.zona.filter((z) => z.t >= q.de && z.t <= q.ate) }));
+    return { g: { ...r.grafico, quadros }, leitura: r.leitura };
+  }, [s.fechados, s.vela, s.taxa, doServidor.agora.ultimoDia, doMesmoDia]);
+  return { g: vivo?.g ?? doServidor, leitura: vivo?.leitura ?? null, s };
+}
+
 function rotuloDoQuadro(q: Quadro, g: Grafico): string {
   if (q.id === "agora") return `agora · busca do ${g.agora.procura}`;
   const ops = q.ops.map((n) => g.operacoes[n - 1]);
@@ -918,8 +1102,9 @@ function Legenda({ g }: { g: Grafico }) {
   );
 }
 
-export default function GraficoCiclo({ g }: { g: Grafico }) {
-  const [selId, setSelId] = useState(g.quadros.at(-1)?.id ?? "");
+export default function GraficoCiclo({ g: doServidor }: { g: Grafico }) {
+  const { g, leitura, s } = useBuscaAoVivo(doServidor);
+  const [selId, setSelId] = useState(doServidor.quadros.at(-1)?.id ?? "");
   const sel = g.quadros.find((q) => q.id === selId) ?? g.quadros.at(-1) ?? null;
   const zoomRef = useRef<HTMLDivElement>(null);
   const escolher = (id: string) => {
@@ -953,6 +1138,7 @@ export default function GraficoCiclo({ g }: { g: Grafico }) {
             }`}
           >
             {rotuloDoQuadro(q, g)}
+            {q.id === "agora" && leitura && <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-[#0a7d43] dark:bg-[#0ECB81] align-middle" title="ao vivo" />}
           </button>
         ))}
       </div>
@@ -961,7 +1147,14 @@ export default function GraficoCiclo({ g }: { g: Grafico }) {
           <Legenda g={g} />
           <Zoom key={sel.id} q={sel} g={g} />
           {sel.id === "agora" ? (
-            <TextoDeAgora g={g} />
+            leitura ? (
+              <TextoAoVivo g={g} l={leitura} s={s} />
+            ) : (
+              <>
+                <StatusAoVivo s={s} />
+                <TextoDeAgora g={g} />
+              </>
+            )
           ) : (
             <ol className="flex flex-col gap-2.5 text-sm">
               {sel.ops.map((n) => {

@@ -108,6 +108,13 @@ export interface AgoraGrafico {
   vendida: { de: number; entrada: number } | null;
   ultimoDia: number;
   ultimoFecho: number;
+  /**
+   * Quando o último dia é a vela de hoje AINDA ABERTA (`lib/velaDeHoje.ts`): o
+   * dia dela e até quando ela foi lida. Nulo no gráfico do servidor, que só lê
+   * dias fechados. Com ela, `parada` e `gatilho` são os de AMANHÃ se a vela
+   * fechasse agora — provisórios.
+   */
+  aoVivo: { t: number; ate: number } | null;
 }
 
 export interface GraficoCiclo {
@@ -136,6 +143,7 @@ export function montarGraficoCiclo(
   zona: EntradaZona[][] = [],
   regras = REGRAS_CICLO,
   cvdd?: Map<number, number>,
+  aoVivo: { t: number; ate: number } | null = null,
 ): GraficoCiclo {
   const base = r.base;
   const linha = base.dias ?? [];
@@ -260,6 +268,7 @@ export function montarGraficoCiclo(
     vendida: vendidaAberta ? { de: vendidaAberta.de, entrada: vendidaAberta.entrada } : null,
     ultimoDia: ultimo.t,
     ultimoFecho: ultimo.fecho,
+    aoVivo: aoVivo && aoVivo.t === ultimo.t ? aoVivo : null,
   };
   // O quadro de agora: da abertura da busca (ou de 60 dias atrás, se ela ainda não abriu) até o último fechamento.
   const deAgora = Math.min(e.abre, ultimo.t - 60 * DIA) - MARGEM_DIAS * DIA;
