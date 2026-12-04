@@ -907,6 +907,60 @@ function StatusAoVivo({ s }: { s: EstadoCicloVivo }) {
   );
 }
 
+/**
+ * As vezes em que a MÍNIMA diária da Bitstamp passou abaixo do CVDD, de 2011 a
+ * 03/12/2026 (5.587 dias com CVDD): duas, e nas duas o dia fechou acima dele.
+ * Nenhum FECHAMENTO abaixo. Medido em 04/12 (`npm run medir-ciclo`,
+ * `abaixoDoCvdd`); a tela usa para dizer o que um furo de hoje significa.
+ */
+const FUROS_DO_CVDD = [
+  { t: Date.UTC(2015, 0, 14) / 1000, minima: -0.026, fecho: 0.095 },
+  { t: Date.UTC(2020, 2, 13) / 1000, minima: -0.062, fecho: 0.37 },
+];
+const DIAS_COM_CVDD = 5_587;
+
+/** O preço de hoje contra o CVDD da véspera — o nível que a zona pelo CVDD lê — e a compra que ela fez. */
+function CvddAoVivo({ g, v }: { g: Grafico; v: LeituraAoVivo["vela"] }) {
+  const q = g.quadros.find((x) => x.id === "agora");
+  const ontem = q?.dias.filter((d) => d.cv !== null && d.t < v.t).at(-1);
+  if (!q || !ontem || ontem.cv === null) return null;
+  const cv = ontem.cv;
+  const compra = q.zona
+    .flatMap((z) => z.entradas.filter((e) => e.gatilho === "cvdd").map((e) => ({ t: z.t, preco: e.preco })))
+    .at(-1);
+  const furou = v.baixa < cv;
+  const abaixo = v.fecho < cv;
+  return (
+    <p className={furou ? "rounded-md border border-black/15 dark:border-white/20 px-3 py-2" : ""}>
+      {furou ? (
+        <>
+          <b>
+            A mínima de hoje furou o CVDD da véspera ({usd(cv)}) em {pct(v.baixa / cv - 1)}, e o preço de agora está {pct(v.fecho / cv - 1)}{" "}
+            {abaixo ? "abaixo" : "acima"} dele.
+          </b>{" "}
+          De 2011 até ontem, a mínima diária ficou abaixo do CVDD em {FUROS_DO_CVDD.length} dias —{" "}
+          {FUROS_DO_CVDD.map((f) => `${data(f.t)} (${pct(f.minima)})`).join(" e ")} — e nos dois o dia fechou acima dele (
+          {FUROS_DO_CVDD.map((f) => pct(f.fecho)).join(" e ")}). Nenhum fechamento ficou abaixo em {num(DIAS_COM_CVDD)} dias:{" "}
+          {abaixo
+            ? `se este fechar abaixo de ${usd(cv)}, é o primeiro — e daí para baixo não há história para medir.`
+            : `para este fechar abaixo, o preço teria de voltar para menos de ${usd(cv)} até as 00h UTC.`}
+        </>
+      ) : (
+        <>
+          O CVDD da véspera é {usd(cv)}: a mínima de hoje ficou {pct(v.baixa / cv - 1)} dele, e o preço de agora está {pct(v.fecho / cv - 1)}.
+        </>
+      )}
+      {compra && compra.t >= q.de && (
+        <>
+          {" "}
+          A compra pelo CVDD — a limitada no CVDD + 10%, a única da zona dos 364 dias que passou na medição, e que não é a regra publicada —
+          executou em {data(compra.t)} a {usd(compra.preco)}: agora {pct(v.fecho / compra.preco - 1)}.
+        </>
+      )}
+    </p>
+  );
+}
+
 /** A busca do fundo (ou do topo) na vela de hoje: o que já valeu e o que é provisório até as 00h UTC. */
 function TextoAoVivo({ g, l, s }: { g: Grafico; l: LeituraAoVivo; s: EstadoCicloVivo }) {
   const v = l.vela;
@@ -964,6 +1018,7 @@ function TextoAoVivo({ g, l, s }: { g: Grafico; l: LeituraAoVivo; s: EstadoCiclo
           ordem de amanhã continua a {usd(l.ordemDeAmanha)}.
         </p>
       )}
+      {fundo && <CvddAoVivo g={g} v={v} />}
       {l.seFecharAgora && (
         <p className="rounded-md border border-black/15 dark:border-white/20 px-3 py-2">
           <b>
