@@ -148,3 +148,54 @@ segurando. Não muda nenhuma regra.
   ~0% em 30 dias, 50% positivas; a média de +24% cai para +4,6% por mês (t
   0,93) contra +5,1% de um dia qualquer, e de 2022 em diante a mediana é
   −11%. Reprovada; nenhuma regra nova.
+
+## Emenda 5 (03 e 04/12/2026): a execução de um trader, a compra parada e a zona
+
+A regra é a mesma (as datas, os 20% e a EMA 200 da venda); muda COMO ela
+executa, e cada mudança foi medida em `npm run medir-ciclo` antes de entrar.
+
+- **03/12, a pedido** ("não pode escolher uma entrada que já passou [...] como
+  um trader de verdade"): só vela fechada decide, e a ordem decidida no
+  fechamento sai na abertura seguinte. A publicada, US$ 47,8 → 47,9 mi; com a
+  vendida, 184,9 → 184,3 mi, a 4ª de 64 como antes.
+- **03/12, a capitulação** (comprar também na queda brusca, 16 combinações):
+  US$ 34,2 a 59,6 mi contra 47,9, sem platô, todo ganho numa compra de 01/2015.
+  Reprovada; fica no motor, desligada (`RegrasCiclo.capitulacao`).
+- **04/12, a pedido** ("tinha que ter algum parâmetro melhor para conseguir
+  entrar na candle"): a compra que confirma o fundo vira ordem PARADA no
+  candidato × 1,2, armada no fechamento anterior e executada dentro da vela
+  que a alcança, com 0,5% de escorregada além do nível (suposição, não
+  medição). Sobre as velas até 03/12: US$ 47,9 → 58,9 mi; com a vendida, 191
+  → 238 mi (o 191 é o 184,3 com mais um dia de vendida aberta). As datas são
+  as mesmas e as três compras saem mais baratas (US$ 184 contra 211, 3.833
+  contra 4.074, 18.668 contra 18.852). Na grade de 64, ganha da compra no
+  fechamento em 64 sem escorregada, 60 com 0,5% e 48 com 2%; a publicada
+  passa a 2ª de 64. É execução, não vantagem nova.
+- **04/12, a venda parada** (−20% do topo candidato no livro): na publicada
+  renderia US$ 63,5 mi (+8%) e ganha em 52 de 64, mas as 12 que perdem caem
+  de 0,51x a 0,65x, todas com os 20% da publicada e a busca do topo aberta 30
+  dias ou mais antes —
+  as altas têm pavios de −20% que fecham longe dele. Penhasco, não platô:
+  reprovada; a venda segue no fechamento.
+- **04/12, a capitulação refeita com a compra parada**: US$ 42,0 a 63,0 mi
+  contra 58,9; as 4 de 16 que passam ganham antes de 2020 e empatam depois
+  (37,2x). Segue reprovada.
+- **04/12, a zona dos 364 dias, a pedido** ("fear index, notícia ruim, ema 200
+  sendo rompida, ou todos juntos no período perto do algoritmo de 364 dias, se
+  ele não tiver nenhum desse nesse período então ele espera"): comprar antes
+  da confirmação quando o medo da véspera fica em 24 ou menos, o dia cai 10%,
+  o preço fica 30% abaixo da EMA 200 ou a rompe para cima — cada um como ordem
+  que existia antes da vela —, e segurar até a publicada comprar. 288
+  variações, à vista contra a publicada: em 2015, 3 ganham e 72 perdem; em
+  2018, 45 e 135; em 2022, 104 e 36; no fundo de agora, aberto, 21 e 144.
+  Ganha quando a data caiu em cima do fundo (2018, 2022) e perde quando não
+  caiu (2015: o fundo veio 46 dias depois). Reprovada como regra; fica na tela
+  como leitura (`simularZona`, `ZONAS_DO_FUNDO`), fora da carteira. A notícia
+  ruim em si não entra: no passado, escolher quais notícias contam é escolher
+  depois.
+
+O juiz não muda. A compra de agora é a ordem parada: no fechamento de 03/12 o
+candidato é US$ 50.713 (402 dias depois do topo de 27/10/2025) e a compra fica
+no livro a US$ 60.856 para a vela de 04/12. Se a vela fizer mínima nova, o
+candidato desce e a ordem desce junto no fechamento. A vendida segue aberta
+desde 31/10/2025 a US$ 108.307.

@@ -1,7 +1,7 @@
 {
- "geradoEm": "2026-12-03T18:46:16.090Z",
+ "geradoEm": "2026-12-04T11:36:15.127Z",
  "fonte": "Bitstamp, fechamentos diários",
- "ate": 1796169600,
+ "ate": 1796256000,
  "regras": {
   "diasAteFundo": 364,
   "diasAteTopo": 1064,
@@ -11,7 +11,9 @@
   "custo": 0.001,
   "emaDias": 200,
   "compra": "subida",
-  "venda": "primeiro"
+  "venda": "primeiro",
+  "naVela": true,
+  "escorregada": 0.005
  },
  "semente": {
   "t": 1385769600,
@@ -19,64 +21,67 @@
  },
  "capital": 10000,
  "adaptativo": {
-  "final": 47901925.76771252,
-  "quedaMaxima": -0.6252734018856798,
+  "final": 58935295.30279912,
+  "quedaMaxima": -0.6252734018856797,
   "marcas": [
    {
-    "t": 1421366400,
-    "decidida": 1421280000,
+    "t": 1421280000,
+    "decidida": 1421193600,
     "tipo": "compra",
-    "preco": 210.69,
-    "patrimonio": 9990
+    "preco": 183.79439999999997,
+    "patrimonio": 9990,
+    "parada": true
    },
    {
     "t": 1513900800,
     "decidida": 1513814400,
     "tipo": "venda",
     "preco": 15600,
-    "patrimonio": 738944.211875267
+    "patrimonio": 847077.7999764957
    },
    {
-    "t": 1545350400,
-    "decidida": 1545264000,
+    "t": 1545177600,
+    "decidida": 1545091200,
     "tipo": "compra",
-    "preco": 4073.58,
-    "patrimonio": 738205.2676633917
+    "preco": 3832.945379999999,
+    "patrimonio": 846230.7221765192,
+    "parada": true
    },
    {
     "t": 1638662400,
     "decidida": 1638576000,
     "tipo": "venda",
     "preco": 49240.81,
-    "patrimonio": 8914388.695124732
+    "patrimonio": 10860425.337094137
    },
    {
-    "t": 1673568000,
-    "decidida": 1673481600,
+    "t": 1673481600,
+    "decidida": 1673395200,
     "tipo": "compra",
-    "preco": 18852,
-    "patrimonio": 8905474.306429608
+    "preco": 18667.674,
+    "patrimonio": 10849564.911757044,
+    "parada": true
    },
    {
     "t": 1761177600,
     "decidida": 1761091200,
     "tipo": "venda",
     "preco": 107572,
-    "patrimonio": 50764995.88421146
+    "patrimonio": 62457823.470178515
    },
    {
     "t": 1761523200,
     "decidida": 1761436800,
     "tipo": "topo falso",
     "preco": 114551,
-    "patrimonio": 50714230.88832725
+    "patrimonio": 62395365.64670834
    },
    {
     "t": 1761868800,
     "decidida": 1761782400,
     "tipo": "venda",
     "preco": 108307,
-    "patrimonio": 47901925.76771252
+    "patrimonio": 58935295.30279912
    }
   ],
   "extremos": [
@@ -100,7 +105,7 @@
     "tipo": "fundo",
     "t": 1544918400,
     "preco": 3178.23,
-    "confirmadoEm": 1545264000,
+    "confirmadoEm": 1545177600,
     "dias": 364,
     "previsto": 1544918400
    },
@@ -131,29 +136,29 @@
   ],
   "pernas": [
    {
-    "de": 1421366400,
+    "de": 1421280000,
     "ate": 1513900800,
-    "retorno": 72.9683895771038
+    "retorno": 83.79257257021979
    },
    {
-    "de": 1545350400,
+    "de": 1545177600,
     "ate": 1638662400,
-    "retorno": 11.075758715920642
+    "retorno": 11.833882122786735
    },
    {
-    "de": 1673568000,
+    "de": 1673481600,
     "ate": 1761177600,
-    "retorno": 4.700425843411839
+    "retorno": 4.756712271705624
    },
    {
     "de": 1761523200,
     "ate": 1761868800,
-    "retorno": -0.055453963736676326
+    "retorno": -0.055453963736676215
    }
   ]
  },
  "calendario": {
-  "final": 4643207.47335267,
+  "final": 4161678.5419137976,
   "quedaMaxima": -0.6252734018856798,
   "marcas": [
    {
@@ -208,17 +213,17 @@
   ]
  },
  "segurar": {
-  "final": 519475.58741685003,
+  "final": 465602.8009964752,
   "quedaMaxima": -0.848579076156571
  },
  "medias": [
   {
    "nome": "comprar e segurar",
-   "final": 519475.58741685003,
+   "final": 465602.8009964752,
    "queda": -0.848579076156571,
    "operacoes": 1,
    "antes2020": 6.412283835929684,
-   "desde2020": 8.199694094178875,
+   "desde2020": 7.349335811040469,
    "publicada": false
   },
   {
@@ -250,29 +255,29 @@
   },
   {
    "nome": "calendário: compra +20%, venda −20%",
-   "final": 43469167.63550446,
-   "queda": -0.6252734018856798,
+   "final": 53481528.98045108,
+   "queda": -0.6252734018856797,
    "operacoes": 6,
-   "antes2020": 130.09047056569005,
-   "desde2020": 33.414567144297024,
+   "antes2020": 158.48959373050437,
+   "desde2020": 33.74450506283147,
    "publicada": false
   },
   {
    "nome": "calendário: compra +20%, venda abaixo da EMA 200",
-   "final": 27139173.813686922,
+   "final": 33390207.123190794,
    "queda": -0.6252734018856798,
    "operacoes": 8,
-   "antes2020": 73.70367340359185,
-   "desde2020": 36.822009759372904,
+   "antes2020": 89.79339688284483,
+   "desde2020": 37.18559301944623,
    "publicada": false
   },
   {
    "nome": "calendário: compra +20%, venda −20% ou abaixo da EMA 200",
-   "final": 47901925.76771252,
-   "queda": -0.6252734018856798,
+   "final": 58935295.30279912,
+   "queda": -0.6252734018856797,
    "operacoes": 8,
-   "antes2020": 130.09047056569005,
-   "desde2020": 36.8220097593729,
+   "antes2020": 158.48959373050437,
+   "desde2020": 37.18559301944623,
    "publicada": true
   },
   {
@@ -304,47 +309,47 @@
   },
   {
    "nome": "calendário: a publicada com EMA 50",
-   "final": 59350181.57983146,
-   "queda": -0.6252734018856798,
+   "final": 73020456.30991651,
+   "queda": -0.6252734018856797,
    "operacoes": 8,
-   "antes2020": 130.09047056569005,
-   "desde2020": 45.62223606521754,
+   "antes2020": 158.48959373050437,
+   "desde2020": 46.07271341365192,
    "publicada": false
   },
   {
    "nome": "calendário: a publicada com EMA 100",
-   "final": 54654228.04299148,
-   "queda": -0.6252734018856798,
+   "final": 67242872.13169478,
+   "queda": -0.6252734018856797,
    "operacoes": 8,
-   "antes2020": 130.09047056569005,
-   "desde2020": 42.01247624467118,
+   "antes2020": 158.48959373050437,
+   "desde2020": 42.4273105564486,
    "publicada": false
   },
   {
    "nome": "calendário: a publicada com EMA 150",
-   "final": 50027929.69149189,
-   "queda": -0.6252734018856798,
+   "final": 61550986.99065398,
+   "queda": -0.6252734018856797,
    "operacoes": 8,
-   "antes2020": 130.09047056569005,
-   "desde2020": 38.45626007343093,
+   "antes2020": 158.48959373050437,
+   "desde2020": 38.83598004252269,
    "publicada": false
   },
   {
    "nome": "calendário: a publicada com EMA 250",
-   "final": 47886777.482603185,
-   "queda": -0.6252734018856798,
+   "final": 58916657.87555706,
+   "queda": -0.6252734018856797,
    "operacoes": 6,
-   "antes2020": 130.09047056569005,
-   "desde2020": 36.810365336039304,
+   "antes2020": 158.48959373050437,
+   "desde2020": 37.173833618211496,
    "publicada": false
   },
   {
    "nome": "calendário: a publicada com EMA 300",
-   "final": 47886777.482603185,
-   "queda": -0.6252734018856798,
+   "final": 58916657.87555706,
+   "queda": -0.6252734018856797,
    "operacoes": 6,
-   "antes2020": 130.09047056569005,
-   "desde2020": 36.810365336039304,
+   "antes2020": 158.48959373050437,
+   "desde2020": 37.173833618211496,
    "publicada": false
   }
  ],
@@ -352,129 +357,129 @@
   {
    "queda": 0.1,
    "janela": 1,
-   "final": 34154514.71654333,
-   "antes2020": 92.7557049159964,
-   "desde2020": 36.822009759372904,
+   "final": 42021408.920057334,
+   "antes2020": 113.00454156555256,
+   "desde2020": 37.18559301944624,
    "fundosFalsos": 2
   },
   {
    "queda": 0.15,
    "janela": 1,
-   "final": 36221581.46651555,
-   "antes2020": 98.36937663972967,
-   "desde2020": 36.822009759372904,
+   "final": 44564588.28848103,
+   "antes2020": 119.8436939412959,
+   "desde2020": 37.18559301944623,
    "fundosFalsos": 1
   },
   {
    "queda": 0.2,
    "janela": 1,
-   "final": 58677074.069763675,
-   "antes2020": 159.35326304351887,
-   "desde2020": 36.8220097593729,
+   "final": 62976611.85465569,
+   "antes2020": 169.3575568950105,
+   "desde2020": 37.18559301944622,
    "fundosFalsos": 0
   },
   {
    "queda": 0.25,
    "janela": 1,
-   "final": 47901925.76771252,
-   "antes2020": 130.09047056569005,
-   "desde2020": 36.8220097593729,
+   "final": 58935295.30279912,
+   "antes2020": 158.48959373050437,
+   "desde2020": 37.18559301944623,
    "fundosFalsos": 0
   },
   {
    "queda": 0.1,
    "janela": 3,
-   "final": 44030924.571956776,
-   "antes2020": 121.97188479931295,
-   "desde2020": 36.099240939338834,
+   "final": 47257271.94701126,
+   "antes2020": 129.62935320533717,
+   "desde2020": 36.45568752638469,
    "fundosFalsos": 3
   },
   {
    "queda": 0.15,
    "janela": 3,
-   "final": 50250067.43409746,
-   "antes2020": 136.4674762797446,
-   "desde2020": 36.822009759372904,
+   "final": 53932119.87197806,
+   "antes2020": 145.03498665134697,
+   "desde2020": 37.18559301944624,
    "fundosFalsos": 1
   },
   {
    "queda": 0.2,
    "janela": 3,
-   "final": 58677074.069763675,
-   "antes2020": 159.35326304351887,
-   "desde2020": 36.8220097593729,
+   "final": 62976611.85465569,
+   "antes2020": 169.3575568950105,
+   "desde2020": 37.18559301944622,
    "fundosFalsos": 0
   },
   {
    "queda": 0.25,
    "janela": 3,
-   "final": 58677074.069763675,
-   "antes2020": 159.35326304351887,
-   "desde2020": 36.8220097593729,
+   "final": 62976611.85465569,
+   "antes2020": 169.3575568950105,
+   "desde2020": 37.18559301944622,
    "fundosFalsos": 0
   },
   {
    "queda": 0.1,
    "janela": 7,
-   "final": 39575549.800301716,
-   "antes2020": 121.97188479931295,
-   "desde2020": 32.44645261112227,
+   "final": 42475431.47337163,
+   "antes2020": 129.62935320533717,
+   "desde2020": 32.766831294829615,
    "fundosFalsos": 5
   },
   {
    "queda": 0.15,
    "janela": 7,
-   "final": 46707871.917984396,
-   "antes2020": 136.4674762797446,
-   "desde2020": 34.226376270224236,
+   "final": 50130371.47759953,
+   "antes2020": 145.03498665134697,
+   "desde2020": 34.564330052381855,
    "fundosFalsos": 3
   },
   {
    "queda": 0.2,
    "janela": 7,
-   "final": 36221581.46651555,
-   "antes2020": 98.36937663972967,
-   "desde2020": 36.822009759372904,
+   "final": 44564588.28848103,
+   "antes2020": 119.8436939412959,
+   "desde2020": 37.18559301944623,
    "fundosFalsos": 1
   },
   {
    "queda": 0.25,
    "janela": 7,
-   "final": 58677074.069763675,
-   "antes2020": 159.35326304351887,
-   "desde2020": 36.8220097593729,
+   "final": 62976611.85465569,
+   "antes2020": 169.3575568950105,
+   "desde2020": 37.18559301944622,
    "fundosFalsos": 0
   },
   {
    "queda": 0.1,
    "janela": 14,
-   "final": 53599385.22597944,
+   "final": 48040802.10390967,
    "antes2020": 152.02828037865962,
-   "desde2020": 35.256193842670896,
+   "desde2020": 31.59991153241592,
    "fundosFalsos": 7
   },
   {
    "queda": 0.15,
    "janela": 14,
-   "final": 48217147.430451035,
+   "final": 43643460.44526881,
    "antes2020": 155.68737030992105,
-   "desde2020": 30.97049383933132,
+   "desde2020": 28.032755873767666,
    "fundosFalsos": 5
   },
   {
    "queda": 0.2,
    "janela": 14,
-   "final": 59614931.907234624,
+   "final": 53960096.38259204,
    "antes2020": 174.18983522131035,
-   "desde2020": 34.22411636792303,
+   "desde2020": 30.977752699539025,
    "fundosFalsos": 3
   },
   {
    "queda": 0.25,
    "janela": 14,
-   "final": 36221581.46651555,
-   "antes2020": 98.36937663972967,
-   "desde2020": 36.822009759372904,
+   "final": 44564588.28848103,
+   "antes2020": 119.8436939412959,
+   "desde2020": 37.18559301944623,
    "fundosFalsos": 1
   }
  ],
@@ -495,30 +500,30 @@
    {
     "grupo": "calendário puro desde 2013",
     "nome": "post 1.064/364",
-    "final": 4643226.046228996,
+    "final": 4161695.188669582,
     "queda": -0.6252734018856797,
     "antes2020": 17.153951718619243,
-    "desde2020": 27.06796732550637,
+    "desde2020": 24.26085404071876,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "calendário puro desde 2013",
     "nome": "média 1060/383",
-    "final": 14996251.55092831,
+    "final": 13441048.810936816,
     "queda": -0.6252734018856798,
     "antes2020": 33.24111002667335,
-    "desde2020": 45.11357033172181,
+    "desde2020": 40.43501796465715,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "calendário puro desde 2013",
     "nome": "média, 3 parcelas ±40 d",
-    "final": 16299483.759021632,
+    "final": 15296969.56126343,
     "queda": -0.6252760364935022,
     "antes2020": 41.582471661562266,
-    "desde2020": 39.1979675755745,
+    "desde2020": 36.78706183164082,
     "publicada": false,
     "liquidada": false
    },
@@ -545,160 +550,160 @@
    {
     "grupo": "calendário puro desde 2013",
     "nome": "média, 3 parcelas ±40 d, vendida 1x",
-    "final": 25764848.30268447,
+    "final": 25051246.620794475,
     "queda": -0.7011400271770535,
     "antes2020": 24.685069648872638,
-    "desde2020": 104.37421757025972,
+    "desde2020": 101.48339452604527,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "contando do extremo confirmado",
     "nome": "post 1.064/364",
-    "final": 43653683.38068615,
+    "final": 39126530.19351775,
     "queda": -0.6252734018856798,
     "antes2020": 99.63840283533703,
-    "desde2020": 43.81210671635159,
+    "desde2020": 39.26852406313505,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "contando do extremo confirmado",
     "nome": "post 1.064/364, 3 parcelas ±20 d",
-    "final": 30193115.880677477,
+    "final": 27061732.37704307,
     "queda": -0.6252660496666127,
     "antes2020": 75.13041545703084,
-    "desde2020": 40.187606706295604,
+    "desde2020": 36.01967620227047,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "contando do extremo confirmado",
     "nome": "post 1.064/364, 3 parcelas ±40 d",
-    "final": 24264833.38275531,
+    "final": 22766948.82557749,
     "queda": -0.6252689965876062,
     "antes2020": 64.11918371104235,
-    "desde2020": 37.84332859274457,
+    "desde2020": 35.50723435310462,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "contando do extremo confirmado",
     "nome": "média 1060/383",
-    "final": 48178161.280956246,
+    "final": 43181792.14314614,
     "queda": -0.6252734018856798,
     "antes2020": 92.77996637922553,
-    "desde2020": 51.92733211826629,
+    "desde2020": 46.542151100428754,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "contando do extremo confirmado",
     "nome": "média 1060/383, 3 parcelas ±20 d",
-    "final": 39490116.62606023,
+    "final": 36897266.940322645,
     "queda": -0.6252758154035007,
     "antes2020": 81.91387842705743,
-    "desde2020": 48.209311272234956,
+    "desde2020": 45.04397502454835,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "contando do extremo confirmado",
     "nome": "média 1060/383, 3 parcelas ±40 d",
-    "final": 25027122.889124803,
+    "final": 23383861.75747583,
     "queda": -0.6252754750347824,
     "antes2020": 70.42593721439653,
-    "desde2020": 35.536797775136655,
+    "desde2020": 33.20347968716231,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "contando do extremo confirmado",
     "nome": "média sem o próprio ciclo (deixa-um-fora)",
-    "final": 33423947.4486071,
+    "final": 29957680.26331254,
     "queda": -0.6252734018856798,
     "antes2020": 63.89109162726917,
-    "desde2020": 52.313940171185806,
+    "desde2020": 46.88866554054367,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "contando do extremo confirmado",
     "nome": "post 1.064/364, vendida 1x",
-    "final": 174777488.1779227,
+    "final": 156662529.82682735,
     "queda": -0.6251362875480934,
     "antes2020": 174.60190316314052,
-    "desde2020": 100.10056305893649,
+    "desde2020": 89.72555681735531,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "contando do extremo confirmado",
     "nome": "post 1.064/364, 3 parcelas ±20 d, vendida 1x",
-    "final": 136178012.7252488,
+    "final": 122054796.16790156,
     "queda": -0.6252655975082018,
     "antes2020": 119.58018109284974,
-    "desde2020": 113.8800857137952,
+    "desde2020": 102.06941907299033,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "contando do extremo confirmado",
     "nome": "post 1.064/364, 3 parcelas ±40 d, vendida 1x",
-    "final": 116833010.35381144,
+    "final": 113575673.18073171,
     "queda": -0.62526885054271,
     "antes2020": 111.52733786721718,
-    "desde2020": 104.75728425698739,
+    "desde2020": 101.83662172224827,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "contando do extremo confirmado",
     "nome": "média 1060/383, vendida 1x",
-    "final": 204854791.4426796,
+    "final": 183623958.7615025,
     "queda": -0.6251160946372698,
     "antes2020": 157.5905617960225,
-    "desde2020": 129.99178955135244,
+    "desde2020": 116.51964221003054,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "contando do extremo confirmado",
     "nome": "média 1060/383, 3 parcelas ±20 d, vendida 1x",
-    "final": 146199064.6115272,
+    "final": 141630102.25423416,
     "queda": -0.6252757555320994,
     "antes2020": 106.71646817866028,
-    "desde2020": 136.99766034869782,
+    "desde2020": 132.7162570795755,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "contando do extremo confirmado",
     "nome": "média 1060/383, 3 parcelas ±40 d, vendida 1x",
-    "final": 97192019.10057148,
+    "final": 94154678.1359115,
     "queda": -0.6252754377254127,
     "antes2020": 102.605575374247,
-    "desde2020": 94.72391606993097,
+    "desde2020": 91.76370561978585,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "contando do extremo confirmado",
     "nome": "média sem o próprio ciclo (deixa-um-fora), vendida 1x",
-    "final": 135028317.9543002,
+    "final": 121034173.47489212,
     "queda": -0.6578372750265872,
     "antes2020": 102.96086837345801,
-    "desde2020": 131.14527886898512,
+    "desde2020": 117.55356708519486,
     "publicada": false,
     "liquidada": false
    },
    {
     "grupo": "referência",
     "nome": "a do painel: espera o preço, vendida 1x",
-    "final": 184330305.90545,
-    "queda": -0.6252734018856798,
-    "antes2020": 218.9251873876554,
-    "desde2020": 84.19785229145538,
+    "final": 238107285.9103706,
+    "queda": -0.6252734018856796,
+    "antes2020": 269.18802416610856,
+    "desde2020": 88.45389264547708,
     "publicada": true,
     "liquidada": false
    },
@@ -715,10 +720,10 @@
    {
     "grupo": "referência",
     "nome": "o teto: o dia exato de cada extremo real, vendida 1x",
-    "final": 661365165.5939498,
+    "final": 682458238.1090028,
     "queda": -0.6251332811304291,
     "antes2020": 338.10762660657207,
-    "desde2020": 195.6078814996758,
+    "desde2020": 201.84644900161427,
     "publicada": false,
     "liquidada": false
    }
@@ -809,7 +814,7 @@
     "patrimonio": 237424953.62098244
    }
   ],
-  "final": 204854791.4426796
+  "final": 183623958.7615025
  },
  "vendida": {
   "regras": {
@@ -822,10 +827,10 @@
   "linhas": [
    {
     "nome": "sem vendida",
-    "final": 47901925.76771252,
-    "queda17": -0.6252734018856798,
-    "antes2020": 130.09047056569005,
-    "desde2020": 36.8220097593729,
+    "final": 58935295.30279912,
+    "queda17": -0.6252734018856797,
+    "antes2020": 158.48959373050437,
+    "desde2020": 37.18559301944623,
     "pernas": 4,
     "positivas": 0,
     "piorContra": 0.10480705128205137,
@@ -833,10 +838,10 @@
    },
    {
     "nome": "vendido 1x no urso inteiro",
-    "final": 184330305.90545,
-    "queda17": -0.6252734018856798,
-    "antes2020": 218.9251873876554,
-    "desde2020": 84.19785229145538,
+    "final": 238107285.9103706,
+    "queda17": -0.6252734018856796,
+    "antes2020": 269.18802416610856,
+    "desde2020": 88.45389264547708,
     "pernas": 4,
     "positivas": 3,
     "piorContra": 0.10480705128205137,
@@ -844,10 +849,10 @@
    },
    {
     "nome": "vendido 1x, só abaixo da EMA 200",
-    "final": 93842642.88819332,
-    "queda17": -0.6252734018856798,
-    "antes2020": 115.49977593153378,
-    "desde2020": 81.24919908400652,
+    "final": 126039644.83291946,
+    "queda17": -0.6252734018856797,
+    "antes2020": 143.79184146561602,
+    "desde2020": 87.65423931444572,
     "pernas": 18,
     "positivas": 6,
     "piorContra": 0.12104821992218162,
@@ -855,10 +860,10 @@
    },
    {
     "nome": "vendido 2x no urso inteiro",
-    "final": 444988690.22568965,
-    "queda17": -0.6252734018856798,
-    "antes2020": 307.7599042096207,
-    "desde2020": 144.58955963366822,
+    "final": 588325673.8094301,
+    "queda17": -0.6252734018856797,
+    "antes2020": 379.8864546017128,
+    "desde2020": 154.86882111294355,
     "pernas": 4,
     "positivas": 3,
     "piorContra": 0.10480705128205137,
@@ -866,10 +871,10 @@
    },
    {
     "nome": "vendido 3x no urso inteiro",
-    "final": 846220701.3021885,
-    "queda17": -0.6252734018856798,
-    "antes2020": 396.5946210315862,
-    "desde2020": 213.3717041096209,
+    "final": 1134166562.643626,
+    "queda17": -0.6252734018856797,
+    "antes2020": 490.584885037317,
+    "desde2020": 231.18660954206814,
     "pernas": 4,
     "positivas": 3,
     "piorContra": 0.10480705128205137,
@@ -877,10 +882,10 @@
    },
    {
     "nome": "vendido 1x só do dia 200 do urso em diante",
-    "final": 115693807.49787301,
-    "queda17": -0.6252734018856797,
-    "antes2020": 173.26672283645058,
-    "desde2020": 66.77208733674635,
+    "final": 155428317.4255657,
+    "queda17": -0.6252734018856798,
+    "antes2020": 216.95316610873226,
+    "desde2020": 71.64141469485095,
     "pernas": 3,
     "positivas": 3,
     "piorContra": 0.29219145875217833,
@@ -888,10 +893,10 @@
    },
    {
     "nome": "vendido 1x só do dia 250 do urso em diante",
-    "final": 82663515.30965723,
-    "queda17": -0.6252734018856798,
-    "antes2020": 174.6797427028416,
-    "desde2020": 47.322897338062376,
+    "final": 114684200.77177739,
+    "queda17": -0.6252734018856797,
+    "antes2020": 218.7192312732547,
+    "desde2020": 52.434438482685515,
     "pernas": 3,
     "positivas": 3,
     "piorContra": 0.3974762665250642,
@@ -899,10 +904,10 @@
    },
    {
     "nome": "vendido 1x só do dia 300 do urso em diante",
-    "final": 90239122.25102648,
-    "queda17": -0.6252734018856798,
-    "antes2020": 172.01634261915848,
-    "desde2020": 52.459621497019334,
+    "final": 122452782.9642042,
+    "queda17": -0.6252734018856797,
+    "antes2020": 215.8030275768394,
+    "desde2020": 56.74284755833805,
     "pernas": 3,
     "positivas": 3,
     "piorContra": 0.1337562542471915,
@@ -910,10 +915,10 @@
    },
    {
     "nome": "vendido 1x só do dia 340 do urso em diante",
-    "final": 69857041.90852065,
-    "queda17": -0.6252734018856797,
-    "antes2020": 142.58043901813446,
-    "desde2020": 48.99482873638488,
+    "final": 95962081.63093935,
+    "queda17": -0.6252734018856798,
+    "antes2020": 182.17487326025895,
+    "desde2020": 52.67580534767045,
     "pernas": 3,
     "positivas": 3,
     "piorContra": 0.12760594444152717,
@@ -921,10 +926,10 @@
    },
    {
     "nome": "vendido 1x, com a venda antiga (só −20%)",
-    "final": 167816414.9194978,
-    "queda17": -0.6252734018856798,
-    "antes2020": 218.9251873876554,
-    "desde2020": 76.65468597833915,
+    "final": 218802146.28959662,
+    "queda17": -0.6252734018856796,
+    "antes2020": 269.18802416610856,
+    "desde2020": 81.28227359571531,
     "pernas": 3,
     "positivas": 3,
     "piorContra": 0.10480705128205137,
@@ -934,22 +939,22 @@
   "pernas": [
    {
     "de": 1513900800,
-    "ate": 1545350400,
+    "ate": 1545177600,
     "entrada": 15600,
-    "saida": 4073.58,
-    "retorno": 0.6828687484615381,
+    "saida": 3832.945379999999,
+    "retorno": 0.6984586674115385,
     "piorContra": 0.10480705128205137,
-    "financiamento": -0.054743201538461614,
+    "financiamento": -0.05459400403846161,
     "liquidada": false
    },
    {
     "de": 1638662400,
-    "ate": 1673568000,
+    "ate": 1673481600,
     "entrada": 49240.81,
-    "saida": 18852,
-    "retorno": 0.6497037228658362,
+    "saida": 18667.674,
+    "retorno": 0.6533453468161734,
     "piorContra": 0.058037022542886785,
-    "financiamento": 0.033939741932135156,
+    "financiamento": 0.033834264118711696,
     "liquidada": false
    },
    {
@@ -966,39 +971,39 @@
     "de": 1761868800,
     "ate": null,
     "entrada": 108307,
-    "saida": 58862.98,
-    "retorno": 0.48477357627094086,
+    "saida": 52758.53,
+    "retorno": 0.541172745555015,
     "piorContra": 0.026055564275623944,
-    "financiamento": 0.02925626898701651,
+    "financiamento": 0.02929296862462257,
     "liquidada": false
    }
   ],
   "grade": {
    "melhora": 59,
    "variacoes": 64,
-   "pior": 0.4614581454357739,
-   "mediana": 2.4607968748157685,
-   "melhor": 4.096252753592446,
-   "pernasPos": 212,
-   "pernasTot": 401,
+   "pior": 0.5337083005182819,
+   "mediana": 2.7122227451040306,
+   "melhor": 4.2775354003746955,
+   "pernasPos": 220,
+   "pernasTot": 389,
    "piorContra": 0.3777357185568049
   },
-  "final": 184330305.90545
+  "final": 238107285.9103706
  },
  "grade": {
   "variacoes": 64,
-  "posicao": 4,
-  "mediana": 16719416.969763169,
-  "pior": 3952297.695707616,
-  "melhor": 58454739.06958161,
+  "posicao": 2,
+  "mediana": 18212260.21528329,
+  "pior": 3873774.318345153,
+  "melhor": 71918764.30228904,
   "batemSegurar": 64,
   "celulas": [
    {
     "antecedencia": 0,
     "subida": 0.1,
     "queda": 0.1,
-    "final": 56267102.77507173,
-    "queda_max": -0.6252734018856798,
+    "final": 52727846.26096733,
+    "queda_max": -0.6252734018856796,
     "batesegurar": true,
     "publicada": false
    },
@@ -1006,8 +1011,8 @@
     "antecedencia": 0,
     "subida": 0.1,
     "queda": 0.2,
-    "final": 46109222.67717906,
-    "queda_max": -0.6252734018856797,
+    "final": 43208906.885679014,
+    "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
    },
@@ -1015,8 +1020,8 @@
     "antecedencia": 0,
     "subida": 0.1,
     "queda": 0.3,
-    "final": 37360293.246124566,
-    "queda_max": -0.6252734018856797,
+    "final": 35010293.784293756,
+    "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
    },
@@ -1024,8 +1029,8 @@
     "antecedencia": 0,
     "subida": 0.1,
     "queda": 0.5,
-    "final": 26633603.29135336,
-    "queda_max": -0.6252734018856797,
+    "final": 24958323.255702462,
+    "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
    },
@@ -1033,8 +1038,8 @@
     "antecedencia": 0,
     "subida": 0.2,
     "queda": 0.1,
-    "final": 58454739.06958161,
-    "queda_max": -0.6252734018856797,
+    "final": 71918764.30228904,
+    "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
    },
@@ -1042,8 +1047,8 @@
     "antecedencia": 0,
     "subida": 0.2,
     "queda": 0.2,
-    "final": 47901925.76771252,
-    "queda_max": -0.6252734018856798,
+    "final": 58935295.30279912,
+    "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": true
    },
@@ -1051,8 +1056,8 @@
     "antecedencia": 0,
     "subida": 0.2,
     "queda": 0.3,
-    "final": 38812842.41691578,
-    "queda_max": -0.6252734018856797,
+    "final": 47752700.809447475,
+    "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
    },
@@ -1060,16 +1065,7 @@
     "antecedencia": 0,
     "subida": 0.2,
     "queda": 0.5,
-    "final": 27669104.220673576,
-    "queda_max": -0.6252734018856797,
-    "batesegurar": true,
-    "publicada": false
-   },
-   {
-    "antecedencia": 0,
-    "subida": 0.3,
-    "queda": 0.1,
-    "final": 51805788.795602575,
+    "final": 34042197.71699572,
     "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
@@ -1077,8 +1073,8 @@
    {
     "antecedencia": 0,
     "subida": 0.3,
-    "queda": 0.2,
-    "final": 42453308.127349235,
+    "queda": 0.1,
+    "final": 56566055.85541891,
     "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
@@ -1086,8 +1082,17 @@
    {
     "antecedencia": 0,
     "subida": 0.3,
+    "queda": 0.2,
+    "final": 46354205.86401312,
+    "queda_max": -0.6252734018856798,
+    "batesegurar": true,
+    "publicada": false
+   },
+   {
+    "antecedencia": 0,
+    "subida": 0.3,
     "queda": 0.3,
-    "final": 34398065.04677528,
+    "final": 37558792.44366191,
     "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
@@ -1096,8 +1101,8 @@
     "antecedencia": 0,
     "subida": 0.3,
     "queda": 0.5,
-    "final": 24521874.39778766,
-    "queda_max": -0.6252734018856797,
+    "final": 26775110.44832435,
+    "queda_max": -0.6252734018856796,
     "batesegurar": true,
     "publicada": false
    },
@@ -1105,7 +1110,7 @@
     "antecedencia": 0,
     "subida": 0.5,
     "queda": 0.1,
-    "final": 34729429.97944547,
+    "final": 36822407.32277197,
     "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
@@ -1114,7 +1119,7 @@
     "antecedencia": 0,
     "subida": 0.5,
     "queda": 0.2,
-    "final": 28459738.30881517,
+    "final": 30174871.19503314,
     "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
@@ -1123,8 +1128,8 @@
     "antecedencia": 0,
     "subida": 0.5,
     "queda": 0.3,
-    "final": 23059685.39893741,
-    "queda_max": -0.6252734018856797,
+    "final": 24449382.814437103,
+    "queda_max": -0.6252734018856796,
     "batesegurar": true,
     "publicada": false
    },
@@ -1132,8 +1137,8 @@
     "antecedencia": 0,
     "subida": 0.5,
     "queda": 0.5,
-    "final": 16438910.393253418,
-    "queda_max": -0.6252734018856798,
+    "final": 17429605.231101815,
+    "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
    },
@@ -1141,7 +1146,7 @@
     "antecedencia": 30,
     "subida": 0.1,
     "queda": 0.1,
-    "final": 17268251.830575407,
+    "final": 15570455.432189662,
     "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
@@ -1150,16 +1155,7 @@
     "antecedencia": 30,
     "subida": 0.1,
     "queda": 0.2,
-    "final": 22662955.938810516,
-    "queda_max": -0.6252734018856798,
-    "batesegurar": true,
-    "publicada": false
-   },
-   {
-    "antecedencia": 30,
-    "subida": 0.1,
-    "queda": 0.3,
-    "final": 16808455.02024136,
+    "final": 20434757.893797096,
     "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
@@ -1167,9 +1163,18 @@
    {
     "antecedencia": 30,
     "subida": 0.1,
+    "queda": 0.3,
+    "final": 15155865.361729091,
+    "queda_max": -0.6252734018856797,
+    "batesegurar": true,
+    "publicada": false
+   },
+   {
+    "antecedencia": 30,
+    "subida": 0.1,
     "queda": 0.5,
-    "final": 11982500.244322965,
-    "queda_max": -0.6747902914965647,
+    "final": 10804393.394940177,
+    "queda_max": -0.7054219145208642,
     "batesegurar": true,
     "publicada": false
    },
@@ -1177,8 +1182,8 @@
     "antecedencia": 30,
     "subida": 0.2,
     "queda": 0.1,
-    "final": 24866392.484675042,
-    "queda_max": -0.6252734018856798,
+    "final": 35039572.10039151,
+    "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
    },
@@ -1186,8 +1191,8 @@
     "antecedencia": 30,
     "subida": 0.2,
     "queda": 0.2,
-    "final": 32634800.71790111,
-    "queda_max": -0.6252734018856797,
+    "final": 45986141.87568782,
+    "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
    },
@@ -1195,8 +1200,8 @@
     "antecedencia": 30,
     "subida": 0.2,
     "queda": 0.3,
-    "final": 24204282.152885478,
-    "queda_max": -0.6252734018856797,
+    "final": 34106583.42004905,
+    "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
    },
@@ -1204,8 +1209,8 @@
     "antecedencia": 30,
     "subida": 0.2,
     "queda": 0.5,
-    "final": 17254876.576184433,
-    "queda_max": -0.6858052563184106,
+    "final": 24314081.435302008,
+    "queda_max": -0.6577240231756459,
     "batesegurar": true,
     "publicada": false
    },
@@ -1213,8 +1218,8 @@
     "antecedencia": 30,
     "subida": 0.3,
     "queda": 0.1,
-    "final": 27511146.586015213,
-    "queda_max": -0.6252734018856797,
+    "final": 31077096.332867306,
+    "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
    },
@@ -1222,7 +1227,7 @@
     "antecedencia": 30,
     "subida": 0.3,
     "queda": 0.2,
-    "final": 36105791.658717334,
+    "final": 40785765.2186251,
     "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
@@ -1231,8 +1236,8 @@
     "antecedencia": 30,
     "subida": 0.3,
     "queda": 0.3,
-    "final": 26778615.14201086,
-    "queda_max": -0.6252734018856797,
+    "final": 30249615.363253705,
+    "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
    },
@@ -1240,8 +1245,8 @@
     "antecedencia": 30,
     "subida": 0.3,
     "queda": 0.5,
-    "final": 19090080.682333183,
-    "queda_max": -0.6252734018856797,
+    "final": 21564505.663629904,
+    "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
    },
@@ -1249,8 +1254,8 @@
     "antecedencia": 30,
     "subida": 0.5,
     "queda": 0.1,
-    "final": 24849253.581052814,
-    "queda_max": -0.6252734018856798,
+    "final": 26818923.787385847,
+    "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
    },
@@ -1258,7 +1263,7 @@
     "antecedencia": 30,
     "subida": 0.5,
     "queda": 0.2,
-    "final": 32612307.519316718,
+    "final": 35197314.35950398,
     "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
@@ -1267,8 +1272,8 @@
     "antecedencia": 30,
     "subida": 0.5,
     "queda": 0.3,
-    "final": 24187599.601955764,
-    "queda_max": -0.6252734018856797,
+    "final": 26104823.96216799,
+    "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
    },
@@ -1276,8 +1281,8 @@
     "antecedencia": 30,
     "subida": 0.5,
     "queda": 0.5,
-    "final": 17242983.83111354,
-    "queda_max": -0.6252734018856798,
+    "final": 18609744.865188345,
+    "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
    },
@@ -1285,25 +1290,7 @@
     "antecedencia": 60,
     "subida": 0.1,
     "queda": 0.1,
-    "final": 10516364.14558972,
-    "queda_max": -0.6252734018856797,
-    "batesegurar": true,
-    "publicada": false
-   },
-   {
-    "antecedencia": 60,
-    "subida": 0.1,
-    "queda": 0.2,
-    "final": 15431457.48835668,
-    "queda_max": -0.6252734018856797,
-    "batesegurar": true,
-    "publicada": false
-   },
-   {
-    "antecedencia": 60,
-    "subida": 0.1,
-    "queda": 0.3,
-    "final": 15661596.19339671,
+    "final": 9233687.492299667,
     "queda_max": -0.6252734018856796,
     "batesegurar": true,
     "publicada": false
@@ -1311,9 +1298,27 @@
    {
     "antecedencia": 60,
     "subida": 0.1,
+    "queda": 0.2,
+    "final": 13549288.901140729,
+    "queda_max": -0.6252734018856797,
+    "batesegurar": true,
+    "publicada": false
+   },
+   {
+    "antecedencia": 60,
+    "subida": 0.1,
+    "queda": 0.3,
+    "final": 13751357.682023847,
+    "queda_max": -0.6252734018856797,
+    "batesegurar": true,
+    "publicada": false
+   },
+   {
+    "antecedencia": 60,
+    "subida": 0.1,
     "queda": 0.5,
-    "final": 11164921.46291081,
-    "queda_max": -0.6747902914965647,
+    "final": 9803140.537675489,
+    "queda_max": -0.7054219145208642,
     "batesegurar": true,
     "publicada": false
    },
@@ -1321,7 +1326,7 @@
     "antecedencia": 60,
     "subida": 0.2,
     "queda": 0.1,
-    "final": 12930491.342211986,
+    "final": 17114335.759990856,
     "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
@@ -1330,7 +1335,7 @@
     "antecedencia": 60,
     "subida": 0.2,
     "queda": 0.2,
-    "final": 16719416.969763169,
+    "final": 22129222.174079124,
     "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
@@ -1339,8 +1344,8 @@
     "antecedencia": 60,
     "subida": 0.2,
     "queda": 0.3,
-    "final": 16968763.79739424,
-    "queda_max": -0.6252734018856798,
+    "final": 22459248.714898646,
+    "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
    },
@@ -1348,8 +1353,8 @@
     "antecedencia": 60,
     "subida": 0.2,
     "queda": 0.5,
-    "final": 12096782.012581158,
-    "queda_max": -0.6858052563184106,
+    "final": 16010867.916741986,
+    "queda_max": -0.657724023175646,
     "batesegurar": true,
     "publicada": false
    },
@@ -1357,7 +1362,7 @@
     "antecedencia": 60,
     "subida": 0.3,
     "queda": 0.1,
-    "final": 12681818.72649743,
+    "final": 14085029.009188483,
     "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
@@ -1366,8 +1371,8 @@
     "antecedencia": 60,
     "subida": 0.3,
     "queda": 0.2,
-    "final": 16397877.66850549,
-    "queda_max": -0.6252734018856797,
+    "final": 18212260.21528329,
+    "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
    },
@@ -1375,7 +1380,7 @@
     "antecedencia": 60,
     "subida": 0.3,
     "queda": 0.3,
-    "final": 16642429.185099564,
+    "final": 18483870.72161166,
     "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
@@ -1384,7 +1389,7 @@
     "antecedencia": 60,
     "subida": 0.3,
     "queda": 0.5,
-    "final": 11864142.869552072,
+    "final": 13176879.443769692,
     "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
@@ -1393,8 +1398,8 @@
     "antecedencia": 60,
     "subida": 0.5,
     "queda": 0.1,
-    "final": 9401069.418364633,
-    "queda_max": -0.6252734018856797,
+    "final": 10441834.698491158,
+    "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
    },
@@ -1402,16 +1407,7 @@
     "antecedencia": 60,
     "subida": 0.5,
     "queda": 0.2,
-    "final": 12155794.81146296,
-    "queda_max": -0.6252734018856798,
-    "batesegurar": true,
-    "publicada": false
-   },
-   {
-    "antecedencia": 60,
-    "subida": 0.5,
-    "queda": 0.3,
-    "final": 12337081.56799604,
+    "final": 13501527.794499863,
     "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
@@ -1419,9 +1415,18 @@
    {
     "antecedencia": 60,
     "subida": 0.5,
-    "queda": 0.5,
-    "final": 8794923.907326628,
+    "queda": 0.3,
+    "final": 13702884.28496958,
     "queda_max": -0.6252734018856798,
+    "batesegurar": true,
+    "publicada": false
+   },
+   {
+    "antecedencia": 60,
+    "subida": 0.5,
+    "queda": 0.5,
+    "final": 9768584.566210752,
+    "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
    },
@@ -1429,7 +1434,7 @@
     "antecedencia": 90,
     "subida": 0.1,
     "queda": 0.1,
-    "final": 3952297.695707616,
+    "final": 3873774.318345153,
     "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
@@ -1438,8 +1443,8 @@
     "antecedencia": 90,
     "subida": 0.1,
     "queda": 0.2,
-    "final": 7903945.49362117,
-    "queda_max": -0.6256297931938828,
+    "final": 7746911.650922022,
+    "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
    },
@@ -1447,8 +1452,8 @@
     "antecedencia": 90,
     "subida": 0.1,
     "queda": 0.3,
-    "final": 8021821.8369271355,
-    "queda_max": -0.6573189841789853,
+    "final": 7862446.0530838305,
+    "queda_max": -0.6580140968417937,
     "batesegurar": true,
     "publicada": false
    },
@@ -1456,8 +1461,8 @@
     "antecedencia": 90,
     "subida": 0.1,
     "queda": 0.5,
-    "final": 5718638.744913891,
-    "queda_max": -0.7310635127680589,
+    "final": 5605022.093856925,
+    "queda_max": -0.7562032820260136,
     "batesegurar": true,
     "publicada": false
    },
@@ -1465,7 +1470,7 @@
     "antecedencia": 90,
     "subida": 0.2,
     "queda": 0.1,
-    "final": 5815076.593648135,
+    "final": 7833329.071243361,
     "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
@@ -1474,7 +1479,7 @@
     "antecedencia": 90,
     "subida": 0.2,
     "queda": 0.2,
-    "final": 11629196.982642302,
+    "final": 15665370.065607008,
     "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
@@ -1483,8 +1488,8 @@
     "antecedencia": 90,
     "subida": 0.2,
     "queda": 0.3,
-    "final": 11802630.26567859,
-    "queda_max": -0.6252734018856798,
+    "final": 15898997.251087815,
+    "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
    },
@@ -1492,8 +1497,8 @@
     "antecedencia": 90,
     "subida": 0.2,
     "queda": 0.5,
-    "final": 8413921.438456904,
-    "queda_max": -0.6858052563184106,
+    "final": 11334161.183537161,
+    "queda_max": -0.657724023175646,
     "batesegurar": true,
     "publicada": false
    },
@@ -1501,16 +1506,7 @@
     "antecedencia": 90,
     "subida": 0.3,
     "queda": 0.1,
-    "final": 7019051.569029281,
-    "queda_max": -0.6252734018856798,
-    "batesegurar": true,
-    "publicada": false
-   },
-   {
-    "antecedencia": 90,
-    "subida": 0.3,
-    "queda": 0.2,
-    "final": 14036948.9572548,
+    "final": 7822961.473906986,
     "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
@@ -1518,8 +1514,17 @@
    {
     "antecedencia": 90,
     "subida": 0.3,
+    "queda": 0.2,
+    "final": 15644636.575734645,
+    "queda_max": -0.6252734018856798,
+    "batesegurar": true,
+    "publicada": false
+   },
+   {
+    "antecedencia": 90,
+    "subida": 0.3,
     "queda": 0.3,
-    "final": 14246290.508963253,
+    "final": 15877954.550078807,
     "queda_max": -0.6252734018856798,
     "batesegurar": true,
     "publicada": false
@@ -1528,7 +1533,7 @@
     "antecedencia": 90,
     "subida": 0.3,
     "queda": 0.5,
-    "final": 10155970.866970075,
+    "final": 11319160.151635177,
     "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
@@ -1537,7 +1542,7 @@
     "antecedencia": 90,
     "subida": 0.5,
     "queda": 0.1,
-    "final": 5411244.865799261,
+    "final": 6010308.177424769,
     "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
@@ -1546,16 +1551,7 @@
     "antecedencia": 90,
     "subida": 0.5,
     "queda": 0.2,
-    "final": 10821599.931190718,
-    "queda_max": -0.6252734018856798,
-    "batesegurar": true,
-    "publicada": false
-   },
-   {
-    "antecedencia": 90,
-    "subida": 0.5,
-    "queda": 0.3,
-    "final": 10982989.028526763,
+    "final": 12019628.047205007,
     "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
@@ -1563,12 +1559,913 @@
    {
     "antecedencia": 90,
     "subida": 0.5,
-    "queda": 0.5,
-    "final": 7829611.261667799,
+    "queda": 0.3,
+    "final": 12198884.066018112,
     "queda_max": -0.6252734018856798,
+    "batesegurar": true,
+    "publicada": false
+   },
+   {
+    "antecedencia": 90,
+    "subida": 0.5,
+    "queda": 0.5,
+    "final": 8696404.941769041,
+    "queda_max": -0.6252734018856797,
     "batesegurar": true,
     "publicada": false
    }
   ]
+ },
+ "naVela": {
+  "fechamento": {
+   "aVista": 47901925.76771252,
+   "comVendida": 191332098.160574,
+   "compras": [
+    {
+     "t": 1421366400,
+     "preco": 210.69,
+     "parada": false
+    },
+    {
+     "t": 1545350400,
+     "preco": 4073.58,
+     "parada": false
+    },
+    {
+     "t": 1673568000,
+     "preco": 18852,
+     "parada": false
+    }
+   ]
+  },
+  "publicada": {
+   "aVista": 58935295.30279912,
+   "comVendida": 238107285.9103706,
+   "compras": [
+    {
+     "t": 1421280000,
+     "preco": 183.79439999999997,
+     "parada": true
+    },
+    {
+     "t": 1545177600,
+     "preco": 3832.945379999999,
+     "parada": true
+    },
+    {
+     "t": 1673481600,
+     "preco": 18667.674,
+     "parada": true
+    }
+   ]
+  },
+  "escorregadas": [
+   {
+    "escorregada": 0,
+    "aVista": 59823752.24640071,
+    "comVendida": 242147107.96715635,
+    "compras": [
+     {
+      "t": 1421280000,
+      "preco": 182.88,
+      "parada": true
+     },
+     {
+      "t": 1545177600,
+      "preco": 3813.8759999999997,
+      "parada": true
+     },
+     {
+      "t": 1673481600,
+      "preco": 18574.8,
+      "parada": true
+     }
+    ]
+   },
+   {
+    "escorregada": 0.0025,
+    "aVista": 59377308.18273136,
+    "comVendida": 240116515.97200242,
+    "compras": [
+     {
+      "t": 1421280000,
+      "preco": 183.3372,
+      "parada": true
+     },
+     {
+      "t": 1545177600,
+      "preco": 3823.4106899999997,
+      "parada": true
+     },
+     {
+      "t": 1673481600,
+      "preco": 18621.236999999997,
+      "parada": true
+     }
+    ]
+   },
+   {
+    "escorregada": 0.005,
+    "aVista": 58935295.30279912,
+    "comVendida": 238107285.9103706,
+    "compras": [
+     {
+      "t": 1421280000,
+      "preco": 183.79439999999997,
+      "parada": true
+     },
+     {
+      "t": 1545177600,
+      "preco": 3832.945379999999,
+      "parada": true
+     },
+     {
+      "t": 1673481600,
+      "preco": 18667.674,
+      "parada": true
+     }
+    ]
+   },
+   {
+    "escorregada": 0.01,
+    "aVista": 58064344.54242081,
+    "comVendida": 234151821.38855496,
+    "compras": [
+     {
+      "t": 1421280000,
+      "preco": 184.7088,
+      "parada": true
+     },
+     {
+      "t": 1545177600,
+      "preco": 3852.0147599999996,
+      "parada": true
+     },
+     {
+      "t": 1673481600,
+      "preco": 18760.548,
+      "parada": true
+     }
+    ]
+   },
+   {
+    "escorregada": 0.02,
+    "aVista": 56373257.878192306,
+    "comVendida": 226485471.46377134,
+    "compras": [
+     {
+      "t": 1421280000,
+      "preco": 186.5376,
+      "parada": true
+     },
+     {
+      "t": 1545177600,
+      "preco": 3890.15352,
+      "parada": true
+     },
+     {
+      "t": 1673481600,
+      "preco": 18946.296,
+      "parada": true
+     }
+    ]
+   },
+   {
+    "escorregada": 0.04,
+    "aVista": 54331205.074915394,
+    "comVendida": 217550442.79674435,
+    "compras": [
+     {
+      "t": 1421280000,
+      "preco": 190.1952,
+      "parada": true
+     },
+     {
+      "t": 1545177600,
+      "preco": 3924.01,
+      "parada": true
+     },
+     {
+      "t": 1673481600,
+      "preco": 19114,
+      "parada": true
+     }
+    ]
+   }
+  ],
+  "grade": [
+   {
+    "escorregada": 0,
+    "ganha": 64,
+    "variacoes": 64,
+    "pior": 1.0245983935187324,
+    "mediana": 1.1330884201642522,
+    "melhor": 1.4446954952206899
+   },
+   {
+    "escorregada": 0.005,
+    "ganha": 60,
+    "variacoes": 64,
+    "pior": 0.9796233195731202,
+    "mediana": 1.1107071157344535,
+    "melhor": 1.4091136107493725
+   },
+   {
+    "escorregada": 0.02,
+    "ganha": 48,
+    "variacoes": 64,
+    "pior": 0.8613369750375199,
+    "mediana": 1.0646216730339868,
+    "melhor": 1.3085052208438677
+   }
+  ],
+  "vendaParada": {
+   "ganha": 52,
+   "perde": 12,
+   "variacoes": 64,
+   "pior": {
+    "antecedencia": 90,
+    "subida": 0.2,
+    "queda": 0.2,
+    "razao": 0.5109050451873028
+   },
+   "mediana": 1.0615524677242787,
+   "publicada": 1.0769066129319675
+  }
+ },
+ "zona": {
+  "nomeadas": [
+   {
+    "nome": "medo extremo (índice ≤ 24)",
+    "zona": {
+     "antecedencia": 0,
+     "medo": 24,
+     "modo": "qualquer",
+     "janela": 0
+    },
+    "ciclos": [
+     {
+      "fundoDoAno": 2015,
+      "aberto": false,
+      "zonaAbre": 1417219200,
+      "entrada": null,
+      "fundo": {
+       "t": 1421193600,
+       "preco": 152.4
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1421280000,
+       "preco": 183.79439999999997
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2018,
+      "aberto": false,
+      "zonaAbre": 1544918400,
+      "entrada": {
+       "t": 1544918400,
+       "preco": 3180.84,
+       "gatilho": "medo",
+       "topo": 1513468800,
+       "abriu": 1544918400
+      },
+      "fundo": {
+       "t": 1544832000,
+       "preco": 3122.28
+      },
+      "piorDepois": -0.0008205379711020422,
+      "compraPublicada": {
+       "t": 1545177600,
+       "preco": 3832.945379999999
+      },
+      "aVista": 1.2050104312068508,
+      "comVendida": 1.2346296797315153
+     },
+     {
+      "fundoDoAno": 2022,
+      "aberto": false,
+      "zonaAbre": 1668384000,
+      "entrada": {
+       "t": 1668384000,
+       "preco": 16300,
+       "gatilho": "medo",
+       "topo": 1636934400,
+       "abriu": 1668384000
+      },
+      "fundo": {
+       "t": 1668988800,
+       "preco": 15479
+      },
+      "piorDepois": -0.050368098159509156,
+      "compraPublicada": {
+       "t": 1673481600,
+       "preco": 18667.674
+      },
+      "aVista": 1.1452560736196318,
+      "comVendida": 1.1770167142395
+     },
+     {
+      "fundoDoAno": 2026,
+      "aberto": true,
+      "zonaAbre": 1792972800,
+      "entrada": {
+       "t": 1794614400,
+       "preco": 68227.8,
+       "gatilho": "medo",
+       "topo": 1761523200,
+       "abriu": 1792972800
+      },
+      "fundo": {
+       "t": 1796256000,
+       "preco": 50713.05
+      },
+      "piorDepois": -0.2567098748603941,
+      "compraPublicada": null,
+      "aVista": 0.7724977820745234,
+      "comVendida": 0.7000692052573637
+     }
+    ],
+    "agora": {
+     "abre": 1792972800,
+     "topo": 1761523200,
+     "aberta": true,
+     "entrada": {
+      "t": 1794614400,
+      "preco": 68227.8,
+      "gatilho": "medo",
+      "topo": 1761523200,
+      "abriu": 1792972800
+     },
+     "ordens": []
+    }
+   },
+   {
+    "nome": "queda de 10% no dia",
+    "zona": {
+     "antecedencia": 0,
+     "queda": 0.1,
+     "modo": "qualquer",
+     "janela": 0
+    },
+    "ciclos": [
+     {
+      "fundoDoAno": 2015,
+      "aberto": false,
+      "zonaAbre": 1417219200,
+      "entrada": {
+       "t": 1420243200,
+       "preco": 283.87800000000004,
+       "gatilho": "queda",
+       "topo": 1385769600,
+       "abriu": 1417219200
+      },
+      "fundo": {
+       "t": 1421193600,
+       "preco": 152.4
+      },
+      "piorDepois": -0.46314966288335135,
+      "compraPublicada": {
+       "t": 1421280000,
+       "preco": 183.79439999999997
+      },
+      "aVista": 0.6474415065626781,
+      "comVendida": 0.6474415065626781
+     },
+     {
+      "fundoDoAno": 2018,
+      "aberto": false,
+      "zonaAbre": 1544918400,
+      "entrada": null,
+      "fundo": {
+       "t": 1544832000,
+       "preco": 3122.28
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1545177600,
+       "preco": 3832.945379999999
+      },
+      "aVista": 1.0000000000000004,
+      "comVendida": 0.9999999999999997
+     },
+     {
+      "fundoDoAno": 2022,
+      "aberto": false,
+      "zonaAbre": 1668384000,
+      "entrada": null,
+      "fundo": {
+       "t": 1668988800,
+       "preco": 15479
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1673481600,
+       "preco": 18667.674
+      },
+      "aVista": 1,
+      "comVendida": 1.0000000000000002
+     },
+     {
+      "fundoDoAno": 2026,
+      "aberto": true,
+      "zonaAbre": 1792972800,
+      "entrada": {
+       "t": 1796256000,
+       "preco": 52976.682,
+       "gatilho": "queda",
+       "topo": 1761523200,
+       "abriu": 1792972800
+      },
+      "fundo": {
+       "t": 1796256000,
+       "preco": 50713.05
+      },
+      "piorDepois": -0.042728836811637194,
+      "compraPublicada": null,
+      "aVista": 0.994887225587744,
+      "comVendida": 0.9932520692147739
+     }
+    ],
+    "agora": {
+     "abre": 1792972800,
+     "topo": 1761523200,
+     "aberta": true,
+     "entrada": {
+      "t": 1796256000,
+      "preco": 52976.682,
+      "gatilho": "queda",
+      "topo": 1761523200,
+      "abriu": 1792972800
+     },
+     "ordens": []
+    }
+   },
+   {
+    "nome": "EMA 200 rompida para cima",
+    "zona": {
+     "antecedencia": 0,
+     "rompe": true,
+     "modo": "qualquer",
+     "janela": 0
+    },
+    "ciclos": [
+     {
+      "fundoDoAno": 2015,
+      "aberto": false,
+      "zonaAbre": 1417219200,
+      "entrada": null,
+      "fundo": {
+       "t": 1421193600,
+       "preco": 152.4
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1421280000,
+       "preco": 183.79439999999997
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2018,
+      "aberto": false,
+      "zonaAbre": 1544918400,
+      "entrada": null,
+      "fundo": {
+       "t": 1544832000,
+       "preco": 3122.28
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1545177600,
+       "preco": 3832.945379999999
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2022,
+      "aberto": false,
+      "zonaAbre": 1668384000,
+      "entrada": null,
+      "fundo": {
+       "t": 1668988800,
+       "preco": 15479
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1673481600,
+       "preco": 18667.674
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2026,
+      "aberto": true,
+      "zonaAbre": 1792972800,
+      "entrada": null,
+      "fundo": {
+       "t": 1796256000,
+       "preco": 50713.05
+      },
+      "piorDepois": null,
+      "compraPublicada": null,
+      "aVista": 1,
+      "comVendida": 1
+     }
+    ],
+    "agora": {
+     "abre": 1792972800,
+     "topo": 1761523200,
+     "aberta": true,
+     "entrada": null,
+     "ordens": [
+      {
+       "gatilho": "rompe",
+       "tipo": "parada",
+       "nivel": 73434.50811313154,
+       "ultimo": null
+      }
+     ]
+    }
+   },
+   {
+    "nome": "30% abaixo da EMA 200",
+    "zona": {
+     "antecedencia": 0,
+     "longe": 0.3,
+     "modo": "qualquer",
+     "janela": 0
+    },
+    "ciclos": [
+     {
+      "fundoDoAno": 2015,
+      "aberto": false,
+      "zonaAbre": 1417219200,
+      "entrada": {
+       "t": 1418860800,
+       "preco": 306.17709569521344,
+       "gatilho": "longe",
+       "topo": 1385769600,
+       "abriu": 1417219200
+      },
+      "fundo": {
+       "t": 1421193600,
+       "preco": 152.4
+      },
+      "piorDepois": -0.5022488548532452,
+      "compraPublicada": {
+       "t": 1421280000,
+       "preco": 183.79439999999997
+      },
+      "aVista": 0.6002878810469862,
+      "comVendida": 0.6002878810469862
+     },
+     {
+      "fundoDoAno": 2018,
+      "aberto": false,
+      "zonaAbre": 1544918400,
+      "entrada": {
+       "t": 1544918400,
+       "preco": 3180.84,
+       "gatilho": "longe",
+       "topo": 1513468800,
+       "abriu": 1544918400
+      },
+      "fundo": {
+       "t": 1544832000,
+       "preco": 3122.28
+      },
+      "piorDepois": -0.0008205379711020422,
+      "compraPublicada": {
+       "t": 1545177600,
+       "preco": 3832.945379999999
+      },
+      "aVista": 1.205010431206851,
+      "comVendida": 1.2346296797315144
+     },
+     {
+      "fundoDoAno": 2022,
+      "aberto": false,
+      "zonaAbre": 1668384000,
+      "entrada": {
+       "t": 1668384000,
+       "preco": 16300,
+       "gatilho": "longe",
+       "topo": 1636934400,
+       "abriu": 1668384000
+      },
+      "fundo": {
+       "t": 1668988800,
+       "preco": 15479
+      },
+      "piorDepois": -0.050368098159509156,
+      "compraPublicada": {
+       "t": 1673481600,
+       "preco": 18667.674
+      },
+      "aVista": 1.1452560736196318,
+      "comVendida": 1.1770167142395005
+     },
+     {
+      "fundoDoAno": 2026,
+      "aberto": true,
+      "zonaAbre": 1792972800,
+      "entrada": {
+       "t": 1796256000,
+       "preco": 51549.614821696516,
+       "gatilho": "longe",
+       "topo": 1761523200,
+       "abriu": 1792972800
+      },
+      "fundo": {
+       "t": 1796256000,
+       "preco": 50713.05
+      },
+      "piorDepois": -0.016228342822542596,
+      "compraPublicada": null,
+      "aVista": 1.0224290590361702,
+      "comVendida": 1.0294736955764445
+     }
+    ],
+    "agora": {
+     "abre": 1792972800,
+     "topo": 1761523200,
+     "aberta": true,
+     "entrada": {
+      "t": 1796256000,
+      "preco": 51549.614821696516,
+      "gatilho": "longe",
+      "topo": 1761523200,
+      "abriu": 1792972800
+     },
+     "ordens": []
+    }
+   },
+   {
+    "nome": "qualquer um dos quatro",
+    "zona": {
+     "antecedencia": 0,
+     "medo": 24,
+     "queda": 0.1,
+     "longe": 0.3,
+     "rompe": true,
+     "modo": "qualquer",
+     "janela": 0
+    },
+    "ciclos": [
+     {
+      "fundoDoAno": 2015,
+      "aberto": false,
+      "zonaAbre": 1417219200,
+      "entrada": {
+       "t": 1418860800,
+       "preco": 306.17709569521344,
+       "gatilho": "longe",
+       "topo": 1385769600,
+       "abriu": 1417219200
+      },
+      "fundo": {
+       "t": 1421193600,
+       "preco": 152.4
+      },
+      "piorDepois": -0.5022488548532452,
+      "compraPublicada": {
+       "t": 1421280000,
+       "preco": 183.79439999999997
+      },
+      "aVista": 0.6002878810469862,
+      "comVendida": 0.6002878810469862
+     },
+     {
+      "fundoDoAno": 2018,
+      "aberto": false,
+      "zonaAbre": 1544918400,
+      "entrada": {
+       "t": 1544918400,
+       "preco": 3180.84,
+       "gatilho": "medo",
+       "topo": 1513468800,
+       "abriu": 1544918400
+      },
+      "fundo": {
+       "t": 1544832000,
+       "preco": 3122.28
+      },
+      "piorDepois": -0.0008205379711020422,
+      "compraPublicada": {
+       "t": 1545177600,
+       "preco": 3832.945379999999
+      },
+      "aVista": 1.205010431206851,
+      "comVendida": 1.2346296797315144
+     },
+     {
+      "fundoDoAno": 2022,
+      "aberto": false,
+      "zonaAbre": 1668384000,
+      "entrada": {
+       "t": 1668384000,
+       "preco": 16300,
+       "gatilho": "medo",
+       "topo": 1636934400,
+       "abriu": 1668384000
+      },
+      "fundo": {
+       "t": 1668988800,
+       "preco": 15479
+      },
+      "piorDepois": -0.050368098159509156,
+      "compraPublicada": {
+       "t": 1673481600,
+       "preco": 18667.674
+      },
+      "aVista": 1.1452560736196318,
+      "comVendida": 1.1770167142395005
+     },
+     {
+      "fundoDoAno": 2026,
+      "aberto": true,
+      "zonaAbre": 1792972800,
+      "entrada": {
+       "t": 1794614400,
+       "preco": 68227.8,
+       "gatilho": "medo",
+       "topo": 1761523200,
+       "abriu": 1792972800
+      },
+      "fundo": {
+       "t": 1796256000,
+       "preco": 50713.05
+      },
+      "piorDepois": -0.2567098748603941,
+      "compraPublicada": null,
+      "aVista": 0.7724977820745235,
+      "comVendida": 0.7000692052573637
+     }
+    ],
+    "agora": {
+     "abre": 1792972800,
+     "topo": 1761523200,
+     "aberta": true,
+     "entrada": {
+      "t": 1794614400,
+      "preco": 68227.8,
+      "gatilho": "medo",
+      "topo": 1761523200,
+      "abriu": 1792972800
+     },
+     "ordens": []
+    }
+   },
+   {
+    "nome": "todos juntos em 30 dias: medo, queda e EMA −30%",
+    "zona": {
+     "antecedencia": 0,
+     "medo": 24,
+     "queda": 0.1,
+     "longe": 0.3,
+     "modo": "todos",
+     "janela": 30
+    },
+    "ciclos": [
+     {
+      "fundoDoAno": 2015,
+      "aberto": false,
+      "zonaAbre": 1417219200,
+      "entrada": null,
+      "fundo": {
+       "t": 1421193600,
+       "preco": 152.4
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1421280000,
+       "preco": 183.79439999999997
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2018,
+      "aberto": false,
+      "zonaAbre": 1544918400,
+      "entrada": null,
+      "fundo": {
+       "t": 1544832000,
+       "preco": 3122.28
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1545177600,
+       "preco": 3832.945379999999
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2022,
+      "aberto": false,
+      "zonaAbre": 1668384000,
+      "entrada": null,
+      "fundo": {
+       "t": 1668988800,
+       "preco": 15479
+      },
+      "piorDepois": null,
+      "compraPublicada": {
+       "t": 1673481600,
+       "preco": 18667.674
+      },
+      "aVista": 1,
+      "comVendida": 1
+     },
+     {
+      "fundoDoAno": 2026,
+      "aberto": true,
+      "zonaAbre": 1792972800,
+      "entrada": {
+       "t": 1796256000,
+       "preco": 52976.682,
+       "gatilho": "queda",
+       "topo": 1761523200,
+       "abriu": 1792972800
+      },
+      "fundo": {
+       "t": 1796256000,
+       "preco": 50713.05
+      },
+      "piorDepois": -0.042728836811637194,
+      "compraPublicada": null,
+      "aVista": 0.994887225587744,
+      "comVendida": 0.9932520692147716
+     }
+    ],
+    "agora": {
+     "abre": 1792972800,
+     "topo": 1761523200,
+     "aberta": true,
+     "entrada": {
+      "t": 1796256000,
+      "preco": 52976.682,
+      "gatilho": "queda",
+      "topo": 1761523200,
+      "abriu": 1792972800
+     },
+     "ordens": []
+    }
+   }
+  ],
+  "grade": {
+   "variacoes": 288,
+   "resumo": [
+    {
+     "fundoDoAno": 2015,
+     "aberto": false,
+     "variantes": 288,
+     "ganham": 3,
+     "perdem": 72,
+     "mediana": 1,
+     "pior": 0.47867238590816397,
+     "melhor": 1.0120837004405283
+    },
+    {
+     "fundoDoAno": 2018,
+     "aberto": false,
+     "variantes": 288,
+     "ganham": 45,
+     "perdem": 135,
+     "mediana": 1,
+     "pior": 0.6888832494769046,
+     "melhor": 1.205010431206851
+    },
+    {
+     "fundoDoAno": 2022,
+     "aberto": false,
+     "variantes": 288,
+     "ganham": 104,
+     "perdem": 36,
+     "mediana": 1,
+     "pior": 0.9399484826073065,
+     "melhor": 1.1452560736196318
+    },
+    {
+     "fundoDoAno": 2026,
+     "aberto": true,
+     "variantes": 288,
+     "ganham": 21,
+     "perdem": 144,
+     "mediana": 0.9999999999999998,
+     "pior": 0.7724977820745231,
+     "melhor": 1.0224290590361702
+    }
+   ],
+   "semPerder": 49,
+   "semPerderNem2026": 27
+  }
  }
 }

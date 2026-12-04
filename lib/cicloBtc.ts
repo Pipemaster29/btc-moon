@@ -62,6 +62,13 @@
  *   anda até a abertura chegar. E tudo o que a carteira segura num dia — a
  *   comprada e a vendida — foi decidido até o fechamento da véspera.
  *
+ * - **ordem parada executa DENTRO da vela** (04/12): a compra que confirma o
+ *   fundo fica no livro desde o fechamento anterior, no nível que ele já
+ *   define, e sai na vela em que o preço o alcança (`RegrasCiclo.naVela`).
+ *   Isso não olha o futuro: o nível existe antes de a vela abrir, e a vela
+ *   diária basta para saber se ele foi tocado — não para saber a ordem dos
+ *   preços dentro dela, e por isso nada aqui depende dessa ordem.
+ *
  * Unidades: `t` em SEGUNDOS desde 1970 (UTC), como as velas da Bitstamp;
  * preços em DÓLARES; `subidaConfirma`, `quedaConfirma` e `custo` são frações
  * (do PREÇO os dois primeiros, do VALOR negociado por lado o último); dias são
@@ -107,6 +114,27 @@ export interface RegrasCiclo {
    * abaixo da EMA ("media") ou o PRIMEIRO dos dois.
    */
   venda: "queda" | "media" | "primeiro";
+  /**
+   * NA VELA (04/12): a confirmação do fundo vira ORDEM PARADA no livro. A
+   * compra parada fica `subidaConfirma` acima do fundo candidato do último
+   * fechamento e executa na vela em que a máxima a alcança, no nível (ou na
+   * abertura, se a vela já abre acima dele). O fechamento continua confirmando
+   * quando a vela faz mínima nova E fecha `subidaConfirma` acima dela no mesmo
+   * dia. Só vale com `compra: "subida"`; a VENDA continua no fechamento — a
+   * venda parada reprovou (ver `REGRAS_CICLO`).
+   */
+  naVela?: boolean;
+  /**
+   * A VENDA PARADA, o espelho: a `quedaConfirma` abaixo do topo candidato do
+   * último fechamento, executando na vela que a alcança. DESLIGADA: reprovou
+   * (ver `REGRAS_CICLO`). Fica para a medição poder ser refeita.
+   */
+  vendaParada?: boolean;
+  /**
+   * O quanto a compra parada executa ACIMA do nível, em fração do PREÇO, sem
+   * passar da máxima da vela. Suposição, não medição: ver `REGRAS_CICLO`.
+   */
+  escorregada?: number;
   /**
    * A CAPITULAÇÃO (03/12, a pedido: "uma queda muito brusca" como fundo):
    * dentro da busca do fundo, compra também quando o fechamento fica `queda`
@@ -155,6 +183,60 @@ export interface RegrasCiclo {
  * publicada, e as de janela longa somam até 8 fundos falsos, a maioria em
  * 11/2026. A queda de hoje cabe no mesmo papel: é o candidato, e o fundo só
  * vale quando o preço SAI dele.
+ *
+ * A COMPRA PARADA NA VELA entrou (04/12, a pedido: "vc tá usando só candle
+ * fechada? [...] tinha que ter algum parâmetro melhor para conseguir entrar na
+ * candle"). O nível da confirmação é conhecido no fechamento anterior — o
+ * candidato × 1,2 —, então a ordem pode ficar no livro e executar quando o
+ * preço chega, sem esperar o fechamento e a abertura seguinte. Com 0,5% de
+ * escorregada além do nível (suposição: o BTC tem livro fundo, e nada aqui a
+ * mediu), sobre as velas até 03/12:
+ *
+ *   compra no fechamento, ordem na abertura seguinte   US$ 47,9 mi   com a vendida US$ 191 mi
+ *   compra parada na vela                              US$ 58,9 mi   com a vendida US$ 238 mi
+ *
+ * As três compras saem mais baratas — US$ 184 contra 211 (2015), 3.833 contra
+ * 4.074 (2018), 18.668 contra 18.852 (2023) — porque o fechamento que
+ * confirma já passou do nível, e a abertura seguinte costuma estar mais alta
+ * ainda. Na grade de 64 (antecedência × subida × queda), a compra parada ganha
+ * da de fechamento em 64 sem escorregada (mediana +13%), 60 com 0,5% (+11%; a
+ * pior, −2%) e 48 com 2% (+6,5%). É execução, não vantagem nova: as datas são
+ * as mesmas, e o ganho é não pagar o repique do dia da confirmação.
+ *
+ * A VENDA PARADA reprovou, e por isso a venda segue no fechamento. A −20% do
+ * topo candidato no livro, ela renderia mais na publicada (US$ 63,5 mi, +8%:
+ * vende 2021 a US$ 52.844 em vez de 49.241) e ganha em 52 de 64 — mas onde
+ * perde é penhasco, não platô: as 12 que perdem são todas com a queda de 20% da
+ * publicada e a busca do topo aberta 30, 60 ou 90 dias antes, de 0,51x a 0,65x. As
+ * altas têm pavios de −20% dentro do dia que fecham longe dele, e a ordem
+ * parada vende no pavio; os fundos não têm o espelho disso. A compra parada,
+ * na mesma grade, perde em 4 de 64 e a pior é 0,98x.
+ *
+ * Refeita com a compra parada, a CAPITULAÇÃO segue reprovada: de US$ 42,0 a
+ * 63,0 mi contra 58,9. Passam 4 de 16 (20–25% em 1 a 7 dias, todas com US$ 63,0
+ * mi), todas pelo mesmo ganho de antes de 2020; de 2020 em diante fazem 37,2x,
+ * como a publicada. E 20% em 7 dias, no meio delas, faz 44,6.
+ *
+ * A ZONA DOS 364 DIAS reprovou (04/12, a pedido: "fear index, notícia ruim, ema
+ * 200 sendo rompida, ou todos juntos no período perto do algoritmo de 364 dias
+ * [...] não precisa acertar o fundo e sim próximo dele"). `simularZona` compra
+ * antes desta regra, por ordens que existiam antes da vela, e segura até ela
+ * comprar. Em 288 variações (os quatro gatilhos sozinhos, juntos em
+ * "qualquer" e em "todos" dentro de 14 ou 30 dias, a zona abrindo 0, 15 ou 30
+ * dias antes da data), à vista, contra a publicada:
+ *
+ *   fundo de 2015      3 ganham,  72 perdem (pior −52%)   o fundo veio 46 dias depois da data
+ *   fundo de 2018     45 ganham, 135 perdem (pior −31%)   a data caiu 1 dia depois do fundo
+ *   fundo de 2022    104 ganham,  36 perdem (pior −6%)    7 dias antes
+ *   fundo de 2026     21 ganham, 144 perdem (pior −23%)   aberto: o medo comprou a US$ 68 mil
+ *
+ * Quando ela ganha é a data, não o gatilho: perto do fundo, qualquer compra
+ * ganha da confirmação de 20%. As que não perdem em nenhum fundo fechado e
+ * ganham em algum são 49 de 288, e 27 também não perdem no de agora — escolher
+ * entre elas é escolher depois de ver três fundos. A notícia ruim em si não
+ * entra: no passado, escolher quais notícias contam é escolher depois; a queda
+ * de 10% no dia e o medo são o rastro dela no preço e no humor. A zona fica no
+ * painel como leitura, desligada da carteira.
  */
 export const REGRAS_CICLO: RegrasCiclo = {
   diasAteFundo: 364,
@@ -166,6 +248,8 @@ export const REGRAS_CICLO: RegrasCiclo = {
   emaDias: 200,
   compra: "subida",
   venda: "primeiro",
+  naVela: true,
+  escorregada: 0.005,
 };
 
 /**
@@ -226,11 +310,16 @@ export type TipoMarca = "compra" | "venda" | "fundo falso" | "topo falso";
 export interface Marca {
   /** O dia em que a ordem SAIU (na abertura dele). */
   t: number;
-  /** O dia em cujo fechamento a ordem foi decidida — a véspera de `t`, salvo buraco na série. */
+  /**
+   * O dia em cujo fechamento a ordem foi decidida — ou, na ordem parada, ARMADA
+   * (o nível dela saiu daquele fechamento). A véspera de `t`, salvo buraco na série.
+   */
   decidida: number;
   tipo: TipoMarca;
-  /** O preço em que a carteira operou: a abertura de `t`. */
+  /** O preço em que a carteira operou: a abertura de `t`, ou o nível da ordem parada. */
   preco: number;
+  /** Verdadeiro quando foi uma ordem parada que executou DENTRO da vela de `t` (`naVela`). */
+  parada?: boolean;
   /** Patrimônio depois da operação, em dólares. */
   patrimonio: number;
 }
@@ -271,6 +360,12 @@ export interface EstadoAtual {
    * sai na abertura seguinte, ao preço que ela tiver. Nula sem decisão nova.
    */
   pendente?: { tipo: TipoMarca; decidida: number; precoDecisao: number } | null;
+  /**
+   * A compra PARADA no livro para a vela seguinte ao último fechamento
+   * (`naVela`), acima do fundo candidato. Executa dentro da vela se a máxima
+   * chegar ao `nivel`; cada fechamento a reposiciona.
+   */
+  parada?: { tipo: "compra"; nivel: number; armada: number } | null;
 }
 
 export interface Resultado {
@@ -287,13 +382,16 @@ export interface Resultado {
    * `comprado` é o que a carteira SEGUROU no dia (depois da ordem que saiu na
    * abertura dele); `topo` é o estado DEPOIS das decisões do fechamento — o
    * que vale para o dia seguinte. A vendida de um dia lê o `topo` da véspera.
+   * `busca` é o mesmo topo, mas contando a semente: é dele que a busca do fundo
+   * conta os dias, e é o que a zona do fundo (`simularZona`) lê.
    */
-  dias?: { t: number; fecho: number; comprado: boolean; topo: number | null }[];
+  dias?: { t: number; fecho: number; comprado: boolean; topo: number | null; busca: number | null }[];
 }
 
 /**
  * A versão que se corrige. Decide no fechamento de cada dia, só com os dias
- * até ele, e opera nesse mesmo fechamento.
+ * até ele, e opera na abertura seguinte — salvo a compra parada (`naVela`),
+ * que executa dentro da vela no nível armado no fechamento anterior.
  */
 export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_CICLO, semente = SEMENTE): Resultado {
   let caixa = CAPITAL_INICIAL;
@@ -329,12 +427,41 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
     }
     marcas.push({ t: dias[i].t, decidida: o.decidida, tipo: o.tipo, preco: p, patrimonio: caixa + btc * p });
   };
+  // A compra parada executa na hora, dentro da vela, ao preço `p`.
+  const executarParada = (i: number, p: number, armada: number) => {
+    btc = (caixa * (1 - regras.custo)) / p;
+    caixa = 0;
+    marcas.push({ t: dias[i].t, decidida: armada, tipo: "compra", preco: p, patrimonio: btc * p, parada: true });
+  };
+  const confirmarFundo = (d: DiaBtc) => {
+    const c = candidato!;
+    extremos.push({ tipo: "fundo", t: c.t, preco: c.preco, confirmadoEm: d.t, dias: Math.round((c.t - ancora.t) / DIA), previsto: ancora.t + regras.diasAteFundo * DIA });
+    ancora = { t: c.t, preco: c.preco, tipo: "fundo" };
+    procurando = "topo";
+    abre = c.t + (regras.diasAteTopo - regras.antecedencia) * DIA;
+    candidato = null;
+  };
+  const confirmarTopo = (d: DiaBtc) => {
+    const c = candidato!;
+    extremos.push({ tipo: "topo", t: c.t, preco: c.preco, confirmadoEm: d.t, dias: Math.round((c.t - ancora.t) / DIA), previsto: ancora.t + regras.diasAteTopo * DIA });
+    ancora = { t: c.t, preco: c.preco, tipo: "topo" };
+    procurando = "fundo";
+    abre = c.t + (regras.diasAteFundo - regras.antecedencia) * DIA;
+    candidato = null;
+  };
+  // O nível da compra parada para a vela seguinte, saído do estado do último fechamento.
+  const compraParada = () => (regras.naVela && regras.compra === "subida" && candidato ? candidato.preco * (1 + regras.subidaConfirma) : NaN);
+  const vendaParada = () => (regras.vendaParada && regras.venda !== "media" && candidato ? candidato.preco * (1 - regras.quedaConfirma) : NaN);
+  let anteriorT = NaN;
 
   for (let i = 0; i < dias.length; i++) {
     const d = dias[i];
     if (d.t < semente.t || !Number.isFinite(d.fecho) || d.fecho <= 0) continue;
     if (pendente) executar(i);
     const comprado = btc > 0;
+    // A compra parada desta vela: armada no fechamento anterior, antes de a vela existir.
+    const nivelCompra = procurando === "fundo" && d.t >= abre && !comprado ? compraParada() : NaN;
+    const nivelVenda = procurando === "topo" && d.t >= abre ? vendaParada() : NaN;
 
     // O extremo confirmado foi desfeito: o fundo perdido com a carteira
     // comprada, ou o topo superado com ela vendida. A busca do mesmo extremo
@@ -355,6 +482,20 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
       procurando = "topo";
       abre = d.t;
       candidato = { t: d.t, preco: d.alta };
+    } else if (d.alta >= nivelCompra) {
+      // A compra parada foi alcançada: executa no nível, ou na abertura se a
+      // vela já abriu acima dele. O fundo confirmado é o candidato de ontem —
+      // a mínima de hoje pode ter vindo antes ou depois, e a ordem estava lá.
+      executarParada(i, Math.min(d.alta, Math.max(abertura(dias, i), nivelCompra) * (1 + (regras.escorregada ?? 0))), anteriorT);
+      confirmarFundo(d);
+    } else if (d.baixa <= nivelVenda) {
+      if (comprado) {
+        const p = Math.max(d.baixa, Math.min(abertura(dias, i), nivelVenda) * (1 - (regras.escorregada ?? 0)));
+        caixa = btc * p * (1 - regras.custo);
+        btc = 0;
+        marcas.push({ t: d.t, decidida: anteriorT, tipo: "venda", preco: p, patrimonio: caixa, parada: true });
+      }
+      confirmarTopo(d);
     } else if (d.t >= abre) {
       if (procurando === "fundo") {
         if (!candidato || d.baixa < candidato.preco) candidato = { t: d.t, preco: d.baixa };
@@ -369,18 +510,7 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
         }
         if (brusca || (regras.compra === "subida" ? subiu : regras.compra === "media" ? acima : subiu && acima)) {
           ordenar(d, "compra", true);
-          extremos.push({
-            tipo: "fundo",
-            t: candidato.t,
-            preco: candidato.preco,
-            confirmadoEm: d.t,
-            dias: Math.round((candidato.t - ancora.t) / DIA),
-            previsto: ancora.t + regras.diasAteFundo * DIA,
-          });
-          ancora = { t: candidato.t, preco: candidato.preco, tipo: "fundo" };
-          procurando = "topo";
-          abre = candidato.t + (regras.diasAteTopo - regras.antecedencia) * DIA;
-          candidato = null;
+          confirmarFundo(d);
         }
       } else {
         if (!candidato || d.alta > candidato.preco) candidato = { t: d.t, preco: d.alta };
@@ -388,26 +518,17 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
         const abaixo = d.fecho < ema[i];
         if (regras.venda === "queda" ? caiu : regras.venda === "media" ? abaixo : caiu || abaixo) {
           if (btc > 0) ordenar(d, "venda", false);
-          extremos.push({
-            tipo: "topo",
-            t: candidato.t,
-            preco: candidato.preco,
-            confirmadoEm: d.t,
-            dias: Math.round((candidato.t - ancora.t) / DIA),
-            previsto: ancora.t + regras.diasAteTopo * DIA,
-          });
-          ancora = { t: candidato.t, preco: candidato.preco, tipo: "topo" };
-          procurando = "fundo";
-          abre = candidato.t + (regras.diasAteFundo - regras.antecedencia) * DIA;
-          candidato = null;
+          confirmarTopo(d);
         }
       }
     }
+    anteriorT = d.t;
     curva.push({ t: d.t, patrimonio: caixa + btc * d.fecho });
     // O que a carteira vai segurar amanhã: a posição de hoje, ou a da ordem pendente.
     const p = pendente as { compra: boolean } | null;
     const amanhaComprado = p ? p.compra : btc > 0;
-    linha.push({ t: d.t, fecho: d.fecho, comprado: btc > 0, topo: !amanhaComprado && procurando === "fundo" && ancora.tipo === "topo" && extremos.length > 0 ? ancora.t : null });
+    const busca = !amanhaComprado && procurando === "fundo" && ancora.tipo === "topo" ? ancora.t : null;
+    linha.push({ t: d.t, fecho: d.fecho, comprado: btc > 0, topo: busca !== null && extremos.length > 0 ? busca : null, busca });
   }
 
   const ultimo = dias.at(-1)!;
@@ -438,6 +559,12 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
         : abre + regras.antecedencia * DIA + regras.diasAteFundo * DIA,
     ema: emaHoje,
     pendente: pendente ? { tipo: (pendente as { tipo: TipoMarca }).tipo, decidida: (pendente as { decidida: number }).decidida, precoDecisao: (pendente as { precoDecisao: number }).precoDecisao } : null,
+    parada: (() => {
+      // Com ordem pendente a posição já muda na abertura; a parada é a do estado depois dela.
+      const vaiComprado = pendente ? (pendente as { compra: boolean }).compra : btc > 0;
+      const c = procurando === "fundo" && !vaiComprado ? compraParada() : NaN;
+      return Number.isFinite(c) ? { tipo: "compra" as const, nivel: c, armada: ultimo.t } : null;
+    })(),
   };
   return { marcas, extremos, curva, estado, final: caixa + btc * ultimo.fecho, dias: linha };
 }
@@ -651,12 +778,16 @@ export function simularComVendida(
   };
 
   const indice = new Map(dias.map((d, i) => [d.t, i]));
+  // A compra parada (`naVela`) fecha a vendida junto, no mesmo preço e na
+  // mesma vela: a ordem no livro é uma só, do tamanho das duas.
+  const paradas = new Map(base.marcas.filter((m) => m.parada).map((m) => [m.t, m]));
   for (let i = 0; i < linha.length; i++) {
     const l = linha[i];
     const d = porT.get(l.t);
     // O que se segura HOJE foi decidido até o fechamento de ONTEM: a vendida lê
     // o estado da véspera e sai (ou entra) na abertura de hoje.
     const ontem = i > 0 ? linha[i - 1] : null;
+    const parada = paradas.get(l.t);
     const querVendida =
       ontem !== null &&
       !l.comprado &&
@@ -664,10 +795,11 @@ export function simularComVendida(
       (vendida.modo === "urso" || l.t >= ontem.topo + vendida.inicioDias * DIA) &&
       (!vendida.soAbaixoDaEma || ontem.fecho < (emaDe.get(ontem.t) ?? NaN));
     const precoAbre = abertura(dias, indice.get(l.t)!);
-    if (aberta && !querVendida) fechar(l.t, precoAbre, false);
+    const preco = parada ? parada.preco : precoAbre;
+    if (aberta && !querVendida) fechar(l.t, preco, false);
     else if (!aberta && querVendida && fator > 0) {
       const nocional = vendida.alavancagem; // sobre a margem 1
-      aberta = { de: l.t, entrada: precoAbre, margem: 1 - nocional * vendida.custoLado, qtd: nocional / precoAbre, fin: 0, pior: precoAbre };
+      aberta = { de: l.t, entrada: preco, margem: 1 - nocional * vendida.custoLado, qtd: nocional / preco, fin: 0, pior: preco };
     }
     // O dia: a vendida aberta paga ou recebe o financiamento e pode ser liquidada pela máxima.
     if (aberta) {
@@ -724,9 +856,20 @@ export function financiamentoDiario(cobrancas: { t: number; r: number }[], antes
  *
  * Unidades: `alvo` é fração do PATRIMÔNIO (−1 a +1); `t` em SEGUNDOS.
  */
+/**
+ * Uma data da agenda: a exposição `alvo` a partir de `t`. Com `preco`, a ordem
+ * é PARADA — executa dentro da vela de `t` nesse preço, que tem de estar entre
+ * a mínima e a máxima dela; sem ele, ou fora da vela, sai na abertura.
+ */
+export interface ItemDaAgenda {
+  t: number;
+  alvo: number;
+  preco?: number;
+}
+
 export function simularExposicao(
   dias: DiaBtc[],
-  agenda: { t: number; alvo: number }[],
+  agenda: ItemDaAgenda[],
   taxaDia: (t: number) => number = () => 0,
   custo = REGRAS_CICLO.custo,
   inicio = SEMENTE.t,
@@ -744,12 +887,14 @@ export function simularExposicao(
     if (d.t < inicio || !Number.isFinite(d.fecho) || d.fecho <= 0) continue;
     // A ordem sai na ABERTURA: a data da agenda é o dia em que ela já pode ser
     // dada (a de uma decisão de fechamento é o dia seguinte a ela).
-    const p = abertura(dias, i);
     // Várias datas vencidas no mesmo dia (a agenda começa antes da moeda existir,
     // ou três parcelas que esperavam o extremo ser conhecido) valem como UMA
     // ordem, a da última: ninguém compra, vende e recompra no mesmo fechamento.
     let ultimaVencida = -1;
     while (k < fila.length && fila[k].t <= d.t) ultimaVencida = k++;
+    // A ordem parada do dia sai no preço dela, se a vela passou por ele; o resto, na abertura.
+    const pp = ultimaVencida >= 0 ? fila[ultimaVencida].preco : undefined;
+    const p = pp !== undefined && fila[ultimaVencida].t === d.t && pp >= d.baixa && pp <= d.alta ? pp : abertura(dias, i);
     const patrimonio = caixa + comprado * p - vendido * p;
     // Conta liquidada (patrimônio zero) não opera mais: as ordens vencidas passam.
     if (ultimaVencida >= 0 && patrimonio > 0) {
@@ -822,18 +967,34 @@ export interface Ordem {
  * caixa (a carteira só à vista). A data de cada mudança é a do dia em que a
  * posição passou a ser segurada — a abertura seguinte à decisão.
  */
-export function agendaDaPublicada(r: ReturnType<typeof simularComVendida>, soComprada = false): { t: number; alvo: number }[] {
+export function agendaDaPublicada(r: ReturnType<typeof simularComVendida>, soComprada = false): ItemDaAgenda[] {
   const ultimo = r.base.dias?.at(-1)?.t ?? -Infinity;
   const vendidas = r.pernas.filter((p) => p.retorno !== 0 || p.ate === null);
-  const agenda: { t: number; alvo: number }[] = [];
+  // A mudança que veio de uma ordem parada sai no preço dela, dentro da vela.
+  const paradas = new Map(r.base.marcas.filter((m) => m.parada).map((m) => [m.t, m.preco]));
+  const agenda: ItemDaAgenda[] = [];
   let anterior = NaN;
   for (const l of r.base.dias ?? []) {
     const vendido = !soComprada && vendidas.some((p) => l.t >= p.de && l.t < (p.ate ?? ultimo + 1));
     const alvo = l.comprado ? 1 : vendido ? -1 : 0;
-    if (alvo !== anterior) agenda.push({ t: l.t, alvo });
+    if (alvo !== anterior) {
+      const preco = paradas.get(l.t);
+      agenda.push(preco === undefined ? { t: l.t, alvo } : { t: l.t, alvo, preco });
+    }
     anterior = alvo;
   }
   return agenda;
+}
+
+/**
+ * As decisões do BTC aplicadas a OUTRA moeda. A compra parada do BTC executou no
+ * meio da vela, e o preço da outra moeda naquela hora não está nas velas
+ * diárias: nela, a ordem sai na abertura SEGUINTE — o primeiro preço conhecido
+ * depois do disparo. A abertura do próprio dia seria comprar antes de o BTC
+ * chegar ao nível.
+ */
+export function agendaParaOutraMoeda(r: ReturnType<typeof simularComVendida>, soComprada = false): ItemDaAgenda[] {
+  return agendaDaPublicada(r, soComprada).map((x) => (x.preco === undefined ? x : { t: x.t + DIA, alvo: x.alvo }));
 }
 
 /**
@@ -867,4 +1028,261 @@ export function agendaDasDatas(
     }
   }
   return agenda;
+}
+
+/**
+ * A ZONA DO FUNDO (04/12/2026), a pedido: "entrar na candle, seja fear index,
+ * notícia ruim, EMA 200 sendo rompida, ou todos juntos no período perto do
+ * algoritmo de 364 dias; se não tiver nenhum desse nesse período, espera até
+ * aparecer [...] não precisa acertar o fundo, e sim próximo dele".
+ *
+ * Por cima da publicada: a zona abre em topo + `diasAteFundo` − `antecedencia`
+ * (o topo de que a busca do fundo conta, a semente inclusive) e fica aberta até
+ * a publicada comprar. Dentro dela, a primeira vez que os gatilhos disparam, a
+ * carteira compra tudo (e fecha a vendida) e SEGURA até a publicada confirmar o
+ * fundo; daí em diante as duas são a mesma. Sem gatilho, ela espera — e a
+ * compra da publicada continua valendo, então "esperar até aparecer" nunca
+ * passa da confirmação dos 20%.
+ *
+ * Cada gatilho é uma ordem que um trader deixa no livro ANTES de a vela abrir,
+ * com o que o último fechamento já diz:
+ *
+ * - `medo`: o índice de medo e ganância da VÉSPERA (o de D sai às 00h UTC de
+ *   D, `scripts/baixar-medo.mts`) até este valor → compra na abertura;
+ * - `queda` (a "notícia ruim" que se mede sem escolher a notícia depois): ordem
+ *   limitada a `queda` abaixo do fechamento da véspera;
+ * - `longe`: ordem limitada a `longe` abaixo da EMA da véspera;
+ * - `rompe`: com o fechamento da véspera abaixo da EMA, ordem parada nela — a
+ *   EMA rompida para cima.
+ *
+ * A limitada só executa se a mínima passar do nível em `TOQUE_LIMITADA`
+ * (encostar não garante a fila), no nível ou na abertura que já abre abaixo;
+ * a parada executa com a escorregada da regra. `modo` "todos" exige que cada
+ * gatilho tenha disparado nos últimos `janela` dias, e compra quando o último
+ * dispara. O medo compra na abertura, antes de tudo — com "todos", só se os
+ * outros já tinham disparado; senão quem completa é uma ordem da vela, no
+ * preço dela. Duas da vela valem o MAIOR preço, porque a vela não diz a ordem
+ * (com duas limitadas a mais alta é tocada primeiro: em "qualquer" é ela; em
+ * "todos" o certo seria a mais baixa, e o maior fica do lado contra).
+ *
+ * Unidades: `medo` de 0 a 100; `queda` e `longe`, frações do PREÇO;
+ * `antecedencia` e `janela`, DIAS.
+ */
+export interface RegrasZona {
+  antecedencia: number;
+  medo?: number;
+  queda?: number;
+  longe?: number;
+  rompe?: boolean;
+  modo: "qualquer" | "todos";
+  janela: number;
+}
+
+/**
+ * As seis da tela, com os números redondos do pedido e não os melhores da
+ * grade: "medo extremo" é o rótulo do próprio índice (0 a 24), a queda de 10%
+ * num dia é a "notícia ruim" que se mede, e a EMA 200 entra das duas formas —
+ * rompida para cima e 30% abaixo dela. A medição (`npm run medir-ciclo`) roda
+ * estas e a grade em volta delas.
+ */
+export const ZONAS_DO_FUNDO: { nome: string; zona: RegrasZona }[] = [
+  { nome: "medo extremo (índice ≤ 24)", zona: { antecedencia: 0, medo: 24, modo: "qualquer", janela: 0 } },
+  { nome: "queda de 10% no dia", zona: { antecedencia: 0, queda: 0.1, modo: "qualquer", janela: 0 } },
+  { nome: "EMA 200 rompida para cima", zona: { antecedencia: 0, rompe: true, modo: "qualquer", janela: 0 } },
+  { nome: "30% abaixo da EMA 200", zona: { antecedencia: 0, longe: 0.3, modo: "qualquer", janela: 0 } },
+  { nome: "qualquer um dos quatro", zona: { antecedencia: 0, medo: 24, queda: 0.1, longe: 0.3, rompe: true, modo: "qualquer", janela: 0 } },
+  { nome: "todos juntos em 30 dias: medo, queda e EMA −30%", zona: { antecedencia: 0, medo: 24, queda: 0.1, longe: 0.3, modo: "todos", janela: 30 } },
+];
+
+/** A limitada só conta como executada se a mínima passar do nível nesta fração do PREÇO. */
+export const TOQUE_LIMITADA = 0.002;
+
+export type GatilhoZona = "medo" | "queda" | "longe" | "rompe";
+
+export interface EntradaZona {
+  /** O dia da vela em que a compra executou. */
+  t: number;
+  preco: number;
+  /** O gatilho que completou a compra. */
+  gatilho: GatilhoZona;
+  /** O topo de que a zona contou e o dia em que ela abriu. */
+  topo: number;
+  abriu: number;
+}
+
+export interface OrdemDaZona {
+  gatilho: GatilhoZona;
+  /** "abertura": o medo da véspera já decide; "limitada" e "parada": o nível no livro. */
+  tipo: "abertura" | "limitada" | "parada";
+  /** O nível em dólares (nulo no medo). */
+  nivel: number | null;
+  /** O medo do último dia fechado, que vale para a vela seguinte (só no medo). */
+  medo?: number;
+  /** Se já dispara na vela seguinte (só o medo sabe antes). */
+  dispara?: boolean;
+  /** O último disparo dentro da zona aberta, se houve. */
+  ultimo?: { t: number; preco: number } | null;
+}
+
+export interface ZonaAgora {
+  /** O dia em que a zona abriu (ou abre). */
+  abre: number;
+  topo: number;
+  aberta: boolean;
+  /** A compra que a zona já fez neste período, se fez. */
+  entrada: EntradaZona | null;
+  /** As ordens para a vela seguinte ao último fechamento (vazias se já comprou ou a zona não abriu). */
+  ordens: OrdemDaZona[];
+}
+
+const DIA_ZONA = 86_400;
+
+function gatilhosDa(z: RegrasZona): GatilhoZona[] {
+  const g: GatilhoZona[] = [];
+  if (z.medo !== undefined) g.push("medo");
+  if (z.queda !== undefined) g.push("queda");
+  if (z.longe !== undefined) g.push("longe");
+  if (z.rompe) g.push("rompe");
+  return g;
+}
+
+/**
+ * `r` é a publicada com a vendida (`simularComVendida`), com as mesmas `regras`;
+ * `medoDe(t)` é o índice do dia `t` (segundos, 00h UTC) ou indefinido.
+ */
+export function simularZona(
+  dias: DiaBtc[],
+  r: ReturnType<typeof simularComVendida>,
+  medoDe: (t: number) => number | undefined,
+  zona: RegrasZona,
+  regras: RegrasCiclo = REGRAS_CICLO,
+): { entradas: EntradaZona[]; agenda: (soComprada?: boolean) => ItemDaAgenda[]; agora: ZonaAgora | null } {
+  const linha = r.base.dias ?? [];
+  const ema = emaDiaria(dias, regras.emaDias);
+  const indice = new Map(dias.map((d, i) => [d.t, i]));
+  const gatilhos = gatilhosDa(zona);
+  const entradas: EntradaZona[] = [];
+  const escorregada = regras.escorregada ?? 0;
+
+  // O que cada gatilho faz na vela i, com o que o fechamento de i−1 já dizia: o preço, ou nulo.
+  const dispara = (g: GatilhoZona, i: number): number | null => {
+    const d = dias[i];
+    const ontem = dias[i - 1];
+    if (!ontem) return null;
+    if (g === "medo") {
+      const m = medoDe(d.t - DIA_ZONA);
+      return m !== undefined && Number.isFinite(m) && m <= zona.medo! ? abertura(dias, i) : null;
+    }
+    if (g === "queda" || g === "longe") {
+      const ref = g === "queda" ? ontem.fecho : ema[i - 1];
+      const nivel = ref * (1 - (g === "queda" ? zona.queda! : zona.longe!));
+      return Number.isFinite(nivel) && d.baixa <= nivel * (1 - TOQUE_LIMITADA) ? Math.min(abertura(dias, i), nivel) : null;
+    }
+    const e = ema[i - 1];
+    if (!(Number.isFinite(e) && ontem.fecho < e && d.alta >= e)) return null;
+    return Math.min(d.alta, Math.max(abertura(dias, i), e) * (1 + escorregada));
+  };
+
+  let periodoTopo: number | null = null;
+  let entrou = false;
+  let ultimos = new Map<GatilhoZona, { i: number; preco: number }>();
+  for (let k = 1; k < linha.length; k++) {
+    const l = linha[k];
+    const ontem = linha[k - 1];
+    const i = indice.get(l.t);
+    if (i === undefined) continue;
+    // A zona é do período em que a publicada procura o fundo a partir de um topo.
+    if (ontem.busca === null || l.comprado) {
+      periodoTopo = null;
+      entrou = false;
+      ultimos = new Map();
+      continue;
+    }
+    if (ontem.busca !== periodoTopo) {
+      periodoTopo = ontem.busca;
+      entrou = false;
+      ultimos = new Map();
+    }
+    const abre = periodoTopo + (regras.diasAteFundo - zona.antecedencia) * DIA_ZONA;
+    if (entrou || l.t < abre) continue;
+    const hoje: { g: GatilhoZona; preco: number }[] = [];
+    for (const g of gatilhos) {
+      const p = dispara(g, i);
+      if (p !== null) hoje.push({ g, preco: p });
+    }
+    if (hoje.length === 0) continue;
+    const dentro = (mapa: Map<GatilhoZona, { i: number }>) => (g: GatilhoZona) => {
+      const u = mapa.get(g);
+      return u !== undefined && i - u.i <= zona.janela;
+    };
+    // O medo compra na ABERTURA, antes de qualquer ordem da vela ser alcançada.
+    // Com "todos", ele só compra lá se os outros já tinham disparado; se o que
+    // completa é uma ordem da vela, o preço é o dela.
+    const medoHoje = hoje.find((h) => h.g === "medo");
+    const naAbertura = new Map(ultimos);
+    if (medoHoje) naAbertura.set("medo", { i, preco: medoHoje.preco });
+    for (const h of hoje) ultimos.set(h.g, { i, preco: h.preco });
+    const completoNaAbertura = medoHoje !== undefined && (zona.modo === "qualquer" || gatilhos.every(dentro(naAbertura)));
+    if (zona.modo === "todos" && !gatilhos.every(dentro(ultimos))) continue;
+    // Sem o medo na abertura, dois na mesma vela valem o maior preço, porque a vela não diz a ordem.
+    const naVela = hoje.filter((h) => h.g !== "medo");
+    const escolhido = completoNaAbertura ? medoHoje : naVela.reduce((a, b) => (b.preco > a.preco ? b : a));
+    entradas.push({ t: l.t, preco: escolhido.preco, gatilho: escolhido.g, topo: periodoTopo, abriu: abre });
+    entrou = true;
+  }
+
+  const agenda = (soComprada = false): ItemDaAgenda[] => {
+    const publicada = agendaDaPublicada(r, soComprada);
+    const porEntrada = new Map(entradas.map((e) => [e.t, e]));
+    const saida: ItemDaAgenda[] = [];
+    let k = 0;
+    let alvoPub = 0;
+    let precoPub: number | undefined;
+    let zonaComprada = false;
+    let anterior = NaN;
+    for (const l of linha) {
+      precoPub = undefined;
+      while (k < publicada.length && publicada[k].t <= l.t) {
+        alvoPub = publicada[k].alvo;
+        precoPub = publicada[k].t === l.t ? publicada[k].preco : undefined;
+        k++;
+      }
+      const e = porEntrada.get(l.t);
+      if (e) zonaComprada = true;
+      // Segura até a publicada comprar; daí em diante, a publicada.
+      if (zonaComprada && l.comprado) zonaComprada = false;
+      const alvo = zonaComprada ? 1 : alvoPub;
+      if (alvo !== anterior) {
+        const preco = e ? e.preco : precoPub;
+        saida.push(preco === undefined ? { t: l.t, alvo } : { t: l.t, alvo, preco });
+      }
+      anterior = alvo;
+    }
+    return saida;
+  };
+
+  // O agora: a zona do período corrente e as ordens para a vela seguinte.
+  let agora: ZonaAgora | null = null;
+  const u = linha.at(-1);
+  const iu = u ? indice.get(u.t) : undefined;
+  if (u && iu !== undefined && u.busca !== null && !u.comprado) {
+    const abre = u.busca + (regras.diasAteFundo - zona.antecedencia) * DIA_ZONA;
+    const amanha = u.t + DIA_ZONA;
+    const entrada = entradas.find((e) => e.topo === u.busca) ?? null;
+    const ordens: OrdemDaZona[] = [];
+    if (!entrada && amanha >= abre) {
+      for (const g of gatilhos) {
+        const ult = ultimos.get(g);
+        const ultimo = ult && periodoTopo === u.busca ? { t: dias[ult.i].t, preco: ult.preco } : null;
+        if (g === "medo") {
+          const m = medoDe(u.t);
+          ordens.push({ gatilho: g, tipo: "abertura", nivel: null, medo: m, dispara: m !== undefined && m <= zona.medo!, ultimo });
+        } else if (g === "queda") ordens.push({ gatilho: g, tipo: "limitada", nivel: u.fecho * (1 - zona.queda!), ultimo });
+        else if (g === "longe") ordens.push({ gatilho: g, tipo: "limitada", nivel: ema[iu] * (1 - zona.longe!), ultimo });
+        else ordens.push({ gatilho: g, tipo: "parada", nivel: u.fecho < ema[iu] ? ema[iu] : null, ultimo });
+      }
+    }
+    agora = { abre, topo: u.busca, aberta: amanha >= abre, entrada, ordens };
+  }
+  return { entradas, agenda, agora };
 }

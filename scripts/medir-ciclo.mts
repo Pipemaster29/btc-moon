@@ -15,6 +15,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { getCandles } from "../lib/bitstamp";
+import { baixarMedo } from "./baixar-medo.mjs";
 import {
   CAPITAL_INICIAL,
   REGRAS_CICLO,
@@ -33,6 +34,10 @@ import {
   type RegrasVendida,
   simularSegurar,
   type RegrasCiclo,
+  agendaDaPublicada,
+  simularZona,
+  ZONAS_DO_FUNDO,
+  type RegrasZona,
 } from "../lib/cicloBtc";
 
 const dias = diasDasVelas(await getCandles("1d"));
@@ -303,6 +308,145 @@ for (const x of datas)
 console.log("  a média em 1 parcela com vendida, operação a operação:");
 for (const o of datasHoje.operacoes) console.log(`    ${data(o.t)}  ${o.alvo > 0 ? "compra" : "vende e vende a descoberto"}  ${usd(o.preco)}`);
 
+// NA VELA (04/12): a compra que confirma o fundo como ordem parada no livro,
+// contra a mesma compra decidida no fechamento e feita na abertura seguinte.
+// A escorregada é suposição; a tabela mostra o quanto ela pesa.
+const execucao = (r: RegrasCiclo) => {
+  const v = simularComVendida(dias, r, REGRAS_VENDIDA, taxa);
+  return { aVista: v.base.final, comVendida: v.final, compras: v.base.marcas.filter((m) => m.tipo === "compra").map((m) => ({ t: m.t, preco: m.preco, parada: m.parada === true })) };
+};
+const naVela = {
+  fechamento: execucao({ ...REGRAS_CICLO, naVela: false }),
+  publicada: execucao(REGRAS_CICLO),
+  escorregadas: [0, 0.0025, 0.005, 0.01, 0.02, 0.04].map((e) => ({ escorregada: e, ...execucao({ ...REGRAS_CICLO, escorregada: e }) })),
+  grade: [0, 0.005, 0.02].map((e) => {
+    const razoes: number[] = [];
+    for (const antecedencia of ANTECEDENCIAS)
+      for (const subida of SUBIDAS)
+        for (const queda of QUEDAS) {
+          const r: RegrasCiclo = { ...REGRAS_CICLO, antecedencia, subidaConfirma: subida, quedaConfirma: queda };
+          razoes.push(simularAdaptativo(dias, { ...r, escorregada: e }).final / simularAdaptativo(dias, { ...r, naVela: false }).final);
+        }
+    razoes.sort((a, b) => a - b);
+    return { escorregada: e, ganha: razoes.filter((x) => x > 1).length, variacoes: razoes.length, pior: razoes[0], mediana: razoes[Math.floor(razoes.length / 2)], melhor: razoes.at(-1)! };
+  }),
+  // O espelho, a venda parada, que reprovou: 0,5% de escorregada, contra a venda no fechamento.
+  vendaParada: (() => {
+    const razoes: { antecedencia: number; subida: number; queda: number; razao: number }[] = [];
+    for (const antecedencia of ANTECEDENCIAS)
+      for (const subida of SUBIDAS)
+        for (const queda of QUEDAS) {
+          const r: RegrasCiclo = { ...REGRAS_CICLO, antecedencia, subidaConfirma: subida, quedaConfirma: queda };
+          razoes.push({ antecedencia, subida, queda, razao: simularAdaptativo(dias, { ...r, vendaParada: true }).final / simularAdaptativo(dias, r).final });
+        }
+    const ord = [...razoes].sort((a, b) => a.razao - b.razao);
+    const publicada = simularAdaptativo(dias, { ...REGRAS_CICLO, vendaParada: true }).final / simularAdaptativo(dias, REGRAS_CICLO).final;
+    return { ganha: razoes.filter((x) => x.razao > 1).length, perde: razoes.filter((x) => x.razao < 1).length, variacoes: razoes.length, pior: ord[0], mediana: ord[Math.floor(ord.length / 2)].razao, publicada };
+  })(),
+};
+console.log("\na compra parada na vela, contra a compra no fechamento (à vista / com a vendida)");
+console.log(`  fechamento + abertura seguinte  ${usd(naVela.fechamento.aVista).padStart(16)} ${usd(naVela.fechamento.comVendida).padStart(18)}   compras ${naVela.fechamento.compras.map((c) => `${data(c.t)} ${usd(c.preco)}`).join(", ")}`);
+console.log(`* parada na vela (0,5%)           ${usd(naVela.publicada.aVista).padStart(16)} ${usd(naVela.publicada.comVendida).padStart(18)}   compras ${naVela.publicada.compras.map((c) => `${data(c.t)} ${usd(c.preco)}`).join(", ")}`);
+for (const x of naVela.escorregadas) console.log(`    escorregada ${(x.escorregada * 100).toFixed(2)}%   ${usd(x.aVista).padStart(16)} ${usd(x.comVendida).padStart(18)}`);
+for (const g of naVela.grade) console.log(`  na grade, escorregada ${(g.escorregada * 100).toFixed(1)}%: ganha em ${g.ganha} de ${g.variacoes}; ${g.pior.toFixed(3)} a ${g.melhor.toFixed(3)}, mediana ${g.mediana.toFixed(3)}`);
+console.log(`  a venda parada (reprovada): ganha em ${naVela.vendaParada.ganha}, perde em ${naVela.vendaParada.perde} de ${naVela.vendaParada.variacoes}; a pior ${naVela.vendaParada.pior.razao.toFixed(2)} (antecedência ${naVela.vendaParada.pior.antecedencia}, queda ${naVela.vendaParada.pior.queda}); mediana ${naVela.vendaParada.mediana.toFixed(2)}; na publicada ${naVela.vendaParada.publicada.toFixed(2)}`);
+
+// A ZONA DOS 364 DIAS (04/12, a pedido): gatilhos dentro da vela perto da data,
+// por cima da publicada. O índice de medo começa em 02/2018: o ciclo de 2015
+// não tem medo, e os gatilhos de medo nunca disparam nele.
+const serieMedo = await baixarMedo();
+if (!serieMedo) throw new Error("medo e ganância: sem a série, a zona não é medida");
+const medoDe = (t: number) => serieMedo[data(t)];
+const pubVendida = simularComVendida(dias, REGRAS_CICLO, REGRAS_VENDIDA, taxa);
+const pubAVista = simularExposicao(dias, agendaDaPublicada(pubVendida, true), taxa);
+const pubComVendida = simularExposicao(dias, agendaDaPublicada(pubVendida), taxa);
+// Os períodos em que a publicada procura o fundo depois de um topo: a zona age só dentro deles.
+const periodosZona: { de: number; ate: number | null; topo: number }[] = [];
+{
+  const l = pubVendida.base.dias ?? [];
+  for (let k = 1; k < l.length; k++) {
+    const dentro = l[k - 1].busca !== null && !l[k].comprado;
+    const atual = periodosZona.at(-1);
+    if (dentro && (!atual || atual.ate !== null || atual.topo !== l[k - 1].busca)) {
+      if (atual && atual.ate === null) atual.ate = l[k].t;
+      periodosZona.push({ de: l[k].t, ate: null, topo: l[k - 1].busca! });
+    } else if (!dentro && atual && atual.ate === null) atual.ate = l[k].t;
+  }
+}
+// A razão entre a variante e a publicada, período a período (o fim do período é a compra da publicada).
+const mapaDoDia = (c: { t: number; patrimonio: number }[]) => new Map(c.map((x) => [x.t, x.patrimonio]));
+const PV = mapaDoDia(pubAVista.curva);
+const PD = mapaDoDia(pubComVendida.curva);
+const ultimoT = dias.at(-1)!.t;
+const anteriorA = (m: Map<number, number>, t: number) => m.get(t - 86_400) ?? m.get(t);
+const zonaPorCiclo = (z: RegrasZona) => {
+  const r = simularZona(dias, pubVendida, medoDe, z);
+  const av = mapaDoDia(simularExposicao(dias, r.agenda(true), taxa).curva);
+  const cv = mapaDoDia(simularExposicao(dias, r.agenda(), taxa).curva);
+  const ciclos = periodosZona
+    .filter((p) => p.topo + (REGRAS_CICLO.diasAteFundo - z.antecedencia) * 86_400 < (p.ate ?? ultimoT + 86_400))
+    .map((p) => {
+      const fim = p.ate ?? ultimoT;
+      const razao = (m: Map<number, number>, pub: Map<number, number>) => (m.get(fim)! / pub.get(fim)!) / (anteriorA(m, p.de)! / anteriorA(pub, p.de)!);
+      const entrada = r.entradas.find((e) => e.t >= p.de && e.t < (p.ate ?? Infinity)) ?? null;
+      let fundo = { t: 0, preco: Infinity };
+      for (const d of dias) if (d.t >= p.de && d.t < (p.ate ?? Infinity) && d.baixa < fundo.preco) fundo = { t: d.t, preco: d.baixa };
+      let pior = Infinity;
+      if (entrada) for (const d of dias) if (d.t >= entrada.t && d.t < (p.ate ?? Infinity)) pior = Math.min(pior, d.baixa);
+      const compraPub = p.ate !== null ? pubVendida.base.marcas.find((m) => m.t === p.ate) ?? null : null;
+      return {
+        fundoDoAno: new Date(fundo.t * 1000).getUTCFullYear(),
+        aberto: p.ate === null,
+        zonaAbre: p.topo + (REGRAS_CICLO.diasAteFundo - z.antecedencia) * 86_400,
+        entrada,
+        fundo,
+        piorDepois: entrada ? pior / entrada.preco - 1 : null,
+        compraPublicada: compraPub ? { t: compraPub.t, preco: compraPub.preco } : null,
+        aVista: razao(av, PV),
+        comVendida: razao(cv, PD),
+      };
+    });
+  return { ciclos, agora: r.agora };
+};
+const zonaNomeadas = ZONAS_DO_FUNDO.map((x) => ({ nome: x.nome, zona: x.zona, ...zonaPorCiclo(x.zona) }));
+console.log("\na zona dos 364 dias: por ciclo, o patrimônio contra a publicada no fim do período (à vista / com vendida)");
+for (const z of zonaNomeadas) {
+  console.log(`  ${z.nome}`);
+  for (const c of z.ciclos)
+    console.log(
+      `    fundo ${c.fundoDoAno}${c.aberto ? " (aberto)" : ""}  zona ${data(c.zonaAbre)}  ${c.entrada ? `comprou ${data(c.entrada.t)} a ${usd(c.entrada.preco)} (${c.entrada.gatilho}), pior depois ${pct(c.piorDepois!)}` : "não comprou".padEnd(46)}  fundo ${usd(c.fundo.preco)} ${data(c.fundo.t)}  publicada ${c.compraPublicada ? usd(c.compraPublicada.preco) : "—"}  ${pct(c.aVista - 1)} / ${pct(c.comVendida - 1)}`,
+    );
+}
+// A grade: os gatilhos sozinhos e juntos, em três aberturas da zona.
+const gradeZona: { zona: RegrasZona; ciclos: { fundoDoAno: number; aberto: boolean; aVista: number; comVendida: number }[] }[] = [];
+for (const antecedencia of [0, 15, 30]) {
+  const variantes: RegrasZona[] = [];
+  for (const medo of [10, 15, 20, 24]) variantes.push({ antecedencia, medo, modo: "qualquer", janela: 0 });
+  for (const queda of [0.1, 0.15, 0.2]) variantes.push({ antecedencia, queda, modo: "qualquer", janela: 0 });
+  for (const longe of [0.2, 0.3, 0.4, 0.5]) variantes.push({ antecedencia, longe, modo: "qualquer", janela: 0 });
+  variantes.push({ antecedencia, rompe: true, modo: "qualquer", janela: 0 });
+  for (const medo of [15, 20, 24])
+    for (const queda of [0.1, 0.15])
+      for (const longe of [0.2, 0.3, 0.4]) {
+        variantes.push({ antecedencia, medo, queda, longe, rompe: true, modo: "qualquer", janela: 0 });
+        for (const janela of [14, 30]) variantes.push({ antecedencia, medo, queda, longe, modo: "todos", janela });
+      }
+  for (const medo of [15, 20, 24])
+    for (const longe of [0.2, 0.3, 0.4]) for (const janela of [14, 30]) variantes.push({ antecedencia, medo, longe, modo: "todos", janela });
+  for (const medo of [15, 20, 24]) for (const queda of [0.1, 0.15]) for (const janela of [14, 30]) variantes.push({ antecedencia, medo, queda, modo: "todos", janela });
+  for (const z of variantes) gradeZona.push({ zona: z, ciclos: zonaPorCiclo(z).ciclos.map((c) => ({ fundoDoAno: c.fundoDoAno, aberto: c.aberto, aVista: c.aVista, comVendida: c.comVendida })) });
+}
+const resumoZona = [...new Set(gradeZona.flatMap((g) => g.ciclos.map((c) => c.fundoDoAno)))].sort().map((ano) => {
+  const xs = gradeZona.map((g) => g.ciclos.find((c) => c.fundoDoAno === ano)).filter((c): c is NonNullable<typeof c> => c !== undefined);
+  const ord = xs.map((c) => c.aVista).sort((a, b) => a - b);
+  return { fundoDoAno: ano, aberto: xs.some((c) => c.aberto), variantes: xs.length, ganham: xs.filter((c) => c.aVista > 1.0001).length, perdem: xs.filter((c) => c.aVista < 0.9999).length, mediana: ord[Math.floor(ord.length / 2)], pior: ord[0], melhor: ord.at(-1)! };
+});
+const semPerder = gradeZona.filter((g) => g.ciclos.filter((c) => !c.aberto).every((c) => c.aVista >= 0.9999) && g.ciclos.some((c) => !c.aberto && c.aVista > 1.0001));
+const semPerderNem2026 = semPerder.filter((g) => g.ciclos.every((c) => c.aVista >= 0.9999));
+console.log(`\n  a grade da zona: ${gradeZona.length} variações (à vista, contra a publicada)`);
+for (const x of resumoZona) console.log(`    fundo ${x.fundoDoAno}${x.aberto ? " (aberto)" : ""}: ${x.ganham} ganham, ${x.perdem} perdem; mediana ${pct(x.mediana - 1)}, de ${pct(x.pior - 1)} a ${pct(x.melhor - 1)}`);
+console.log(`    não perdem em nenhum fundo fechado e ganham em algum: ${semPerder.length}; e também não perdem no de 2026: ${semPerderNem2026.length}`);
+
 writeFileSync(
   "data/ciclo-medicao.json",
   JSON.stringify(
@@ -321,6 +465,8 @@ writeFileSync(
       datas: { mediaFundo: MEDIA_FUNDO, mediaTopo: MEDIA_TOPO, desce: DESCE, sobe: SOBE, linhas: datas, operacoes: datasHoje.operacoes, final: datasHoje.final },
       vendida: { regras: REGRAS_VENDIDA, linhas: vendidas, pernas: publicada.pernas, grade: vendidaGrade, final: publicada.final },
       grade: { variacoes: grade.length, posicao, mediana, pior: finais[0], melhor: finais.at(-1), batemSegurar: bate, celulas: grade },
+      naVela,
+      zona: { nomeadas: zonaNomeadas, grade: { variacoes: gradeZona.length, resumo: resumoZona, semPerder: semPerder.length, semPerderNem2026: semPerderNem2026.length } },
     },
     null,
     1,

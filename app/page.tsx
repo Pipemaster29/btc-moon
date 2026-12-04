@@ -8,7 +8,7 @@ import type { MarcaCiclo } from "@/components/PriceChart";
 import type { PontoCiclo } from "@/components/CurvaCiclo";
 import { getBitcoinAnalysis } from "@/lib/bitcoin";
 import { getCandles } from "@/lib/bitstamp";
-import { agendaDaPublicada, diasDasVelas, quedaMaxima, simularCalendario, simularComVendida, simularExposicao, simularSegurar } from "@/lib/cicloBtc";
+import { agendaDaPublicada, diasDasVelas, quedaMaxima, simularCalendario, simularComVendida, simularExposicao, simularSegurar, simularZona, ZONAS_DO_FUNDO } from "@/lib/cicloBtc";
 import EstudoMoedaPanel, { type EstudoMoeda } from "@/components/EstudoMoedaPanel";
 import VixPanel, { type MedicaoVix } from "@/components/VixPanel";
 import { readFile } from "node:fs/promises";
@@ -73,6 +73,28 @@ async function getFinanciamento(): Promise<(t: number) => number> {
   }
 }
 
+/**
+ * O índice de medo e ganância da alternative.me, sem chave, para a zona dos 364
+ * dias: "AAAA-MM-DD" → 0 a 100. O valor de D sai às 00h UTC de D. Sem leitura,
+ * nulo — e a zona diz que não sabe, em vez de tratar como neutro.
+ */
+async function getMedo(): Promise<Record<string, number> | null> {
+  try {
+    const res = await fetch("https://api.alternative.me/fng/?limit=500&format=json", { next: { revalidate: 3600 } });
+    if (!res.ok) return null;
+    const j = (await res.json()) as { data?: { value?: string; timestamp?: string }[] };
+    const out: Record<string, number> = {};
+    for (const d of j.data ?? []) {
+      const v = Number(d.value);
+      const t = Number(d.timestamp) * 1000;
+      if (Number.isFinite(v) && v >= 0 && v <= 100 && Number.isFinite(t)) out[new Date(t).toISOString().slice(0, 10)] = v;
+    }
+    return Object.keys(out).length > 0 ? out : null;
+  } catch {
+    return null;
+  }
+}
+
 /** As altcoins nas datas do BTC, geradas à mão (`scripts/ciclo-altcoins.mts`) e guardadas no `main`. */
 async function getAltcoinsCiclo(): Promise<AltcoinsCiclo | null> {
   try {
@@ -113,7 +135,7 @@ function semanal(curva: { t: number; patrimonio: number }[], manter: Set<number>
  */
 async function getCiclo() {
   try {
-    const [velas, taxa] = await Promise.all([getCandles("1d"), getFinanciamento()]);
+    const [velas, taxa, medo] = await Promise.all([getCandles("1d"), getFinanciamento(), getMedo()]);
     const dias = diasDasVelas(velas);
     const vendida = simularComVendida(dias, undefined, undefined, taxa);
     const adaptativo = vendida.base;
@@ -145,6 +167,16 @@ async function getCiclo() {
         { nome: "comprar e segurar", cor: "seg" as const, pontos: semanal(segurar, operacoes) },
       ],
       precoAgora: dias.at(-1)!.fecho,
+      // A zona dos 364 dias: o que cada gatilho fez neste fundo e o que fica no livro para a vela de hoje.
+      zona: medo
+        ? {
+            medoHoje: (() => {
+              const hoje = Object.keys(medo).sort().at(-1)!;
+              return { dia: hoje, valor: medo[hoje] };
+            })(),
+            linhas: ZONAS_DO_FUNDO.map((z) => ({ nome: z.nome, agora: simularZona(dias, vendida, (t) => medo[new Date(t * 1000).toISOString().slice(0, 10)], z.zona).agora })),
+          }
+        : null,
     };
   } catch {
     return null;
@@ -227,10 +259,11 @@ export default async function Home() {
               altcoins={altcoinsCiclo}
               ordens={ciclo.ordens}
               ultimoDia={ciclo.ultimoDia}
+              zona={ciclo.zona}
             />
           )}
 
-          {estudoHbar && ciclo && <EstudoMoedaPanel e={estudoHbar} procurando={ciclo.adaptativo.estado.procurando} gatilho={ciclo.adaptativo.estado.gatilho} />}
+          {estudoHbar && ciclo && <EstudoMoedaPanel e={estudoHbar} procurando={ciclo.adaptativo.estado.procurando} gatilho={ciclo.adaptativo.estado.parada?.nivel ?? ciclo.adaptativo.estado.gatilho} />}
 
           {medicaoVix && <VixPanel m={medicaoVix} />}
 

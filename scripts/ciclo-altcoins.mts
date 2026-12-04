@@ -21,7 +21,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { getCandles } from "../lib/bitstamp";
-import { diasDasVelas, financiamentoDiario, quedaMaxima, simularComVendida, simularExposicao, type DiaBtc } from "../lib/cicloBtc";
+import { agendaParaOutraMoeda, diasDasVelas, financiamentoDiario, quedaMaxima, simularComVendida, simularExposicao, type DiaBtc } from "../lib/cicloBtc";
 
 const MOEDAS = [
   "ETH", "BNB", "LTC", "XRP", "ADA", "TRX", "XLM", "LINK", "ETC", "NEO", "IOTA", "DASH", "ZEC", "QTUM", "BAT", "ICX", "ZRX", "ONT", "VET",
@@ -73,17 +73,10 @@ const taxa = financiamentoDiario(
   fin.dias.map(([t, r]) => ({ t: t * 1000, r })),
   fin.antes,
 );
-// A exposição publicada do BTC, dia a dia: +1 comprado, −1 vendido, 0 caixa.
+// A exposição publicada do BTC: +1 comprado, −1 vendido, 0 caixa. A compra
+// parada do BTC (dentro da vela) sai na moeda na abertura seguinte.
 const pub = simularComVendida(btc, undefined, undefined, taxa);
-const exposicao: { t: number; alvo: number }[] = [];
-let anterior = NaN;
-const abertas = new Set<number>();
-for (const p of pub.pernas) for (let t = p.de; t < (p.ate ?? Infinity) && t <= btc.at(-1)!.t; t += DIA) abertas.add(t);
-for (const l of pub.base.dias ?? []) {
-  const alvo = l.comprado ? 1 : abertas.has(l.t) ? -1 : 0;
-  if (alvo !== anterior) exposicao.push({ t: l.t, alvo });
-  anterior = alvo;
-}
+const exposicao = agendaParaOutraMoeda(pub);
 
 const data = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
 const linhas: {

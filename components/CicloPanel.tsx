@@ -4,7 +4,7 @@
  * página diz por quê antes de qualquer número grande.
  */
 import CurvaCiclo, { type SerieCiclo } from "./CurvaCiclo";
-import type { Extremo, Marca, Ordem, PernaVendida, Resultado } from "@/lib/cicloBtc";
+import type { EntradaZona, Extremo, GatilhoZona, Marca, Ordem, PernaVendida, RegrasZona, Resultado, ZonaAgora } from "@/lib/cicloBtc";
 
 export interface LinhaVendida {
   nome: string;
@@ -42,6 +42,27 @@ export interface MedicaoCiclo {
   vendida?: { linhas: LinhaVendida[]; grade: { melhora: number; variacoes: number; pior: number; mediana: number; melhor: number; pernasPos: number; pernasTot: number; piorContra: number } };
   medias?: { nome: string; final: number; queda: number; operacoes: number; antes2020: number; desde2020: number; publicada: boolean }[];
   grade: { variacoes: number; posicao: number; mediana: number; pior: number; melhor: number; batemSegurar: number };
+  naVela?: {
+    fechamento: { aVista: number; comVendida: number; compras: { t: number; preco: number }[] };
+    publicada: { aVista: number; comVendida: number; compras: { t: number; preco: number }[] };
+    escorregadas: { escorregada: number; aVista: number; comVendida: number }[];
+    grade: { escorregada: number; ganha: number; variacoes: number; pior: number; mediana: number }[];
+    vendaParada: { ganha: number; perde: number; variacoes: number; pior: { razao: number; antecedencia: number }; publicada?: number };
+  };
+  zona?: {
+    nomeadas: {
+      nome: string;
+      zona: RegrasZona;
+      ciclos: { fundoDoAno: number; aberto: boolean; zonaAbre: number; entrada: EntradaZona | null; fundo: { t: number; preco: number }; piorDepois: number | null; compraPublicada: { t: number; preco: number } | null; aVista: number; comVendida: number }[];
+    }[];
+    grade: { variacoes: number; resumo: { fundoDoAno: number; aberto: boolean; variantes: number; ganham: number; perdem: number; mediana: number; pior: number; melhor: number }[]; semPerder: number; semPerderNem2026: number };
+  };
+}
+
+/** A zona dos 364 dias ao vivo: o medo de hoje e, por regra, o que ela fez e o que está no livro. */
+export interface ZonaAoVivo {
+  medoHoje: { dia: string; valor: number };
+  linhas: { nome: string; agora: ZonaAgora | null }[];
 }
 
 const usd = (v: number) => `US$ ${Math.round(v).toLocaleString("pt-BR")}`;
@@ -84,7 +105,10 @@ export default function CicloPanel({
   altcoins,
   ordens,
   ultimoDia,
+  zona,
 }: {
+  /** A zona dos 364 dias ao vivo (nulo sem o índice de medo). */
+  zona?: ZonaAoVivo | null;
   /** O último candle diário FECHADO que a regra leu (segundos). */
   ultimoDia: number;
   adaptativo: Resultado & { quedaMax: number };
@@ -100,7 +124,8 @@ export default function CicloPanel({
   const ultimaData = medicao?.datas?.operacoes.at(-1);
   const e = adaptativo.estado;
   // A ordem sai na abertura seguinte ao fechamento que a decidiu: o extremo é o confirmado no dia da DECISÃO.
-  const extremoDe = (m: Marca): Extremo | undefined => adaptativo.extremos.find((x) => x.confirmadoEm === m.decidida);
+  // A ordem parada confirma o extremo na própria vela em que executa.
+  const extremoDe = (m: Marca): Extremo | undefined => adaptativo.extremos.find((x) => x.confirmadoEm === (m.parada ? m.t : m.decidida));
   const ultimoFechado = adaptativo.dias?.at(-1)?.t ?? ultimoDia;
   const ultimaCal = calendario.marcas.at(-1);
   const calComprado = calendario.estado.comprado && ultimaCal;
@@ -116,10 +141,11 @@ export default function CicloPanel({
           Um post anônimo de 12/12/2023: do fundo ao topo, 1.064 dias; do topo ao fundo, 364 — e o topo deste ciclo em 06/10/2025. O topo veio
           em 06/10/2025, a US$ 126.272. O fundo que o 364 marcava, 05/10/2026, não veio: o BTC fechou a US$ 85 mil e foi a US$ 55 mil em 21/11.
           Por isso existem duas versões: o <b>calendário</b>, ao pé da letra, e a que <b>se corrige pelo preço</b> — a data abre a busca, o fundo
-          anda para frente a cada mínima nova, a compra é o fechamento 20% acima dele, e a venda é o primeiro de dois sinais: cair 20% da máxima ou
+          anda para frente a cada mínima nova, a compra é o preço 20% acima dele, e a venda é o primeiro de dois sinais: cair 20% da máxima ou
           fechar abaixo da EMA 200 diária. E entre a venda e a compra, em vez de ficar parada, a carteira fica <b>vendida 1x no perpétuo</b> — é
-          o que pega a queda em linha reta sem precisar acertar topo nem fundo. Tudo como um trader faria: a decisão com o fechamento do
-          dia, que qualquer gráfico mostra, e a ordem na abertura do candle seguinte — nunca a um preço que já passou.
+          o que pega a queda em linha reta sem precisar acertar topo nem fundo. Tudo como um trader faria: a <b>compra fica no livro</b> como
+          ordem parada, no nível que o último fechamento já define, e executa dentro da vela em que o preço chega lá; a venda é decidida no
+          fechamento do dia e sai na abertura do candle seguinte — nunca a um preço que já passou.
         </p>
       </div>
 
@@ -127,8 +153,8 @@ export default function CicloPanel({
       <div className="rounded-lg bg-black/[0.03] dark:bg-white/[0.04] p-4 text-sm flex flex-col gap-3">
         <p className="text-[10px] tracking-widest uppercase text-black/45 dark:text-white/45">Agora — para conferir no fechamento diário (00h UTC, 21h de Brasília)</p>
         <p className="text-xs text-black/55 dark:text-white/55">
-          A regra leu até o candle de <b>{data(ultimoFechado)}</b>, o último fechado. O de hoje ainda está aberto e não decide nada: a mínima e o
-          fechamento dele só contam às 00h UTC, quando ele fecha.
+          A regra leu até o candle de <b>{data(ultimoFechado)}</b>, o último fechado. O de hoje ainda está aberto: o fechamento e a mínima dele só
+          contam às 00h UTC, mas a ordem que está no livro desde ontem vale dentro dele.
         </p>
         {e.pendente && (
           <p className="rounded-md border border-black/15 dark:border-white/20 px-3 py-2">
@@ -155,15 +181,26 @@ export default function CicloPanel({
                   <b>A menor mínima diária desde então:</b> {usd(e.candidato.preco)}, em {data(e.candidato.t)}. Se uma vela fizer mínima abaixo dela,
                   ela passa a ser o fundo — e a data anda.
                 </li>
-                <li>
-                  <b>Fecha a vendida e compra quando um candle diário FECHAR acima de {usd(e.gatilho)}</b> ({usd(e.candidato.preco)} × 1,2) — a
-                  ordem sai na abertura do candle seguinte.{" "}
-                  {precoAgora < e.gatilho ? `Faltam ${pct(e.gatilho / precoAgora - 1)} do preço de agora.` : "O preço de agora já passa: vale se o candle fechar assim."}
-                </li>
+                {e.parada ? (
+                  <li>
+                    <b>Ordem parada no livro: fecha a vendida e compra a {usd(e.parada.nivel)}</b> ({usd(e.candidato.preco)} × 1,2), armada no
+                    fechamento de {data(e.parada.armada)}. Executa dentro da vela em que o preço chegar lá, sem esperar o fechamento — com até 0,5%
+                    de escorregada na conta. Cada fechamento a reposiciona: uma mínima nova a baixa.{" "}
+                    {precoAgora < e.parada.nivel
+                      ? `Faltam ${pct(e.parada.nivel / precoAgora - 1)} do preço de agora.`
+                      : "O preço de agora já passou do nível: a ordem executou nesta vela, e o painel a registra quando ela fechar."}
+                  </li>
+                ) : (
+                  <li>
+                    <b>Fecha a vendida e compra quando um candle diário FECHAR acima de {usd(e.gatilho)}</b> ({usd(e.candidato.preco)} × 1,2) — a
+                    ordem sai na abertura do candle seguinte.
+                  </li>
+                )}
                 <li className="text-black/60 dark:text-white/60">
                   Comprado, duas saídas. <b>Antes de {data(e.depois)}</b> (fundo + 1.064): só se um fechamento perder o fundo — o fundo era falso, vende e
                   recomeça. <b>Depois</b>: vende no primeiro fechamento abaixo da EMA 200 diária (hoje em {usd(e.ema)}) ou 20% abaixo da máxima desde
-                  {" "}{data(e.depois)} — e, na mesma abertura seguinte, abre a vendida 1x do urso seguinte.
+                  {" "}{data(e.depois)} — e, na mesma abertura seguinte, abre a vendida 1x do urso seguinte. A venda não fica no livro: medida como
+                  ordem parada, ela vende nos pavios das altas.
                 </li>
               </>
             )}
@@ -185,8 +222,8 @@ export default function CicloPanel({
           </ol>
         )}
         <p className="text-xs text-black/50 dark:text-white/50">
-          Três números e um calendário, nada que precise deste site: o fechamento diário, a menor mínima desde a data e a EMA 200 — a mesma de
-          qualquer gráfico. O painel refaz a conta a cada hora com as velas da Bitstamp.
+          Três números e um calendário, nada que precise deste site: a menor mínima desde a data (e a ordem 20% acima dela), o fechamento
+          diário e a EMA 200 — a mesma de qualquer gráfico. O painel refaz a conta a cada hora com as velas da Bitstamp.
           {calComprado && ultimaCal
             ? ` O calendário literal, sem os gatilhos, comprou em ${data(ultimaCal.t)} a ${usd(ultimaCal.preco)} e está ${pct(precoAgora / ultimaCal.preco - 1)}.`
             : ""}
@@ -210,8 +247,8 @@ export default function CicloPanel({
         <Tile titulo="Comprar e segurar" valor={usdCurto(segurar.final)} linha={`${vezes(segurar.final)} · queda máxima ${pct(segurar.quedaMax)}`} />
       </div>
       <p className="text-xs text-black/45 dark:text-white/45 -mt-3">
-        US$ 10.000 em 30/11/2013, o topo daquele ciclo — a única data escolhida à mão; daí em diante cada data sai da regra. Decide no fechamento e opera na abertura
-        do dia seguinte, com 0,1% por lado; em caixa, rende zero. A vendida é perpétuo de margem isolada, com o financiamento real do BTCUSDT da Binance desde
+        US$ 10.000 em 30/11/2013, o topo daquele ciclo — a única data escolhida à mão; daí em diante cada data sai da regra. A compra executa dentro da
+        vela, no nível da ordem parada mais 0,5% de escorregada; a venda é decidida no fechamento e sai na abertura do dia seguinte; 0,1% por lado; em caixa, rende zero. A vendida é perpétuo de margem isolada, com o financiamento real do BTCUSDT da Binance desde
         09/2019 — o vendido recebeu em todos os anos, de +3% a +31% — e, antes, a suposição de pior caso: pagando 0,01% a cada 8 h. A queda máxima
         é a de 2014, antes de qualquer vendida; desde 2017 ela é a mesma −63% com e sem a vendida, porque vem da perna comprada.
       </p>
@@ -223,8 +260,8 @@ export default function CicloPanel({
         <table className="w-full min-w-[640px] text-sm whitespace-nowrap">
           <thead>
             <tr className="text-left text-xs text-black/45 dark:text-white/45">
-              <th className="py-1.5 pr-3 font-normal">decidida no fechamento de</th>
-              <th className="py-1.5 pr-3 font-normal">operou na abertura de</th>
+              <th className="py-1.5 pr-3 font-normal">decidida (ou armada) no fechamento de</th>
+              <th className="py-1.5 pr-3 font-normal">operou em</th>
               <th className="py-1.5 pr-3 font-normal">o quê</th>
               <th className="py-1.5 pr-3 font-normal text-right">preço</th>
               <th className="py-1.5 pr-3 font-normal">extremo (dias depois do anterior)</th>
@@ -238,7 +275,9 @@ export default function CicloPanel({
               return (
                 <tr key={m.t} className="border-t border-black/5 dark:border-white/10">
                   <td className="py-1.5 pr-3 tabular-nums">{data(m.decidida)}</td>
-                  <td className="py-1.5 pr-3 tabular-nums">{data(m.t)}</td>
+                  <td className="py-1.5 pr-3 tabular-nums">
+                    {data(m.t)} <span className="text-black/45 dark:text-white/45">{m.parada ? "na vela, ordem parada" : "na abertura"}</span>
+                  </td>
                   <td className="py-1.5 pr-3">{ROTULO[m.tipo]}</td>
                   <td className="py-1.5 pr-3 text-right tabular-nums">{usd(m.preco)}</td>
                   <td className="py-1.5 pr-3 tabular-nums">{x ? `${x.tipo} ${data(x.t)} a ${usd(x.preco)} (${x.dias} d)` : "—"}</td>
@@ -256,8 +295,9 @@ export default function CicloPanel({
         <h3 className="font-semibold text-sm">As ordens, uma a uma</h3>
         <p className="text-xs text-black/55 dark:text-white/55 max-w-3xl">
           A compra é <b>à vista, sem alavancagem</b>: compra-se BTC com todo o patrimônio. A vendida é <b>1x</b> no perpétuo: a margem é o
-          patrimônio inteiro e o tamanho vendido vale o mesmo que ele — nada de 2x ou 3x, que estão medidos acima e reprovam. Cada ordem é decidida no
-          fechamento diário (00h UTC, 21h de Brasília) e executada na abertura do candle seguinte, no preço dessa abertura, com 0,1% de taxa e escorregada por lado. A versão à vista é a mesma
+          patrimônio inteiro e o tamanho vendido vale o mesmo que ele — nada de 2x ou 3x, que estão medidos acima e reprovam. A compra é uma ordem
+          parada que fica no livro desde o fechamento anterior e executa dentro da vela, no nível dela mais 0,5% de escorregada; a venda é decidida no
+          fechamento diário (00h UTC, 21h de Brasília) e executada na abertura do candle seguinte. 0,1% de taxa por lado. A versão à vista é a mesma
           regra sem a vendida: entre a venda e a compra, o dinheiro fica parado em dólar. <b>O que não é realista é o tamanho</b>: a partir de 2021 a
           carteira passa de US$ 10 milhões e as ordens de 2025 têm 1.300 BTC — uma ordem dessas de uma vez move o preço bem mais que 0,1%, e
           teria de ser picada em dias. Com US$ 10 mil, as primeiras ordens são do tamanho de qualquer conta; os milhões do fim, não.
@@ -340,6 +380,10 @@ export default function CicloPanel({
           </>
         )}
       </div>
+
+      {medicao?.naVela && <NaVela m={medicao.naVela} />}
+
+      {medicao?.zona && <ZonaDoFundo m={medicao.zona} aoVivo={zona ?? null} precoAgora={precoAgora} parada={e.parada?.nivel ?? null} />}
 
       {/* As datas fixas pela média dos ciclos. */}
       {medicao?.datas && (
@@ -453,13 +497,14 @@ export default function CicloPanel({
           {medicao && (
             <li>
               <b>A regra publicada é a {medicao.grade.posicao}ª de {medicao.grade.variacoes}</b> na grade das peças que ela tem (abrir a busca 0, 30,
-              60 ou 90 dias antes; confirmar com 10%, 20%, 30% ou 50%). A data do post e os 20% vieram antes da grade e a venda pela EMA veio depois; ainda assim, a publicada está perto do topo: a
+              60 ou 90 dias antes; confirmar com 10%, 20%, 30% ou 50%). A data do post e os 20% vieram antes da grade; a venda pela EMA e a compra
+              parada na vela vieram depois. A publicada está perto do topo: a
               mediana das variações é {usdCurto(medicao.grade.mediana)}, a pior {usdCurto(medicao.grade.pior)}. As {medicao.grade.batemSegurar} batem
               o segurar, porque sair de três ursos de −75% a −85% bate o segurar com quase qualquer data.
             </li>
           )}
           <li>
-            <b>A vendida são três ursos.</b> +68% em 2018 (sem perpétuo na Binance: hipotético, com o pior financiamento), +65% em 2022 e a de
+            <b>A vendida são três ursos.</b> +70% em 2018 (sem perpétuo na Binance: hipotético, com o pior financiamento), +65% em 2022 e a de
             agora aberta. Ela rende porque abre DEPOIS de o topo confirmar, já 14% a 29% abaixo dele, e o urso nunca voltou ao preço de entrada
             mais que 10%. Um urso que volte — ou um ciclo que não repita — e a vendida perde junto com a data.
           </li>
@@ -474,6 +519,212 @@ export default function CicloPanel({
         </p>
       </div>
     </section>
+  );
+}
+
+/** A compra parada dentro da vela, contra a compra no fechamento: o que foi medido em 04/12. */
+function NaVela({ m }: { m: NonNullable<MedicaoCiclo["naVela"]> }) {
+  const g05 = m.grade.find((g) => g.escorregada === 0.005);
+  const g0 = m.grade.find((g) => g.escorregada === 0);
+  const g2 = m.grade.find((g) => g.escorregada === 0.02);
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="font-semibold text-sm">Entrar dentro da vela: a compra parada</h3>
+      <p className="text-xs text-black/55 dark:text-white/55 max-w-3xl">
+        O nível que confirma o fundo — a menor mínima × 1,2 — já é conhecido no fechamento anterior. Então a ordem pode ficar no livro e
+        executar quando o preço chega, em vez de esperar um fechamento acima dele e comprar na abertura seguinte, que costuma estar mais alta.
+        As três compras saíram mais baratas: {m.publicada.compras.map((c, i) => `${usd(c.preco)} contra ${usd(m.fechamento.compras[i]?.preco ?? NaN)}`).join("; ")}.
+        É a mesma regra nas mesmas datas, executada como um trader executaria — não uma vantagem nova.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] text-sm whitespace-nowrap">
+          <thead>
+            <tr className="text-left text-xs text-black/45 dark:text-white/45">
+              <th className="py-1.5 pr-3 font-normal">a compra</th>
+              <th className="py-1.5 pr-3 font-normal text-right">à vista</th>
+              <th className="py-1.5 font-normal text-right">com a vendida</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="border-t border-black/5 dark:border-white/10">
+              <td className="py-1.5 pr-3">no fechamento, ordem na abertura seguinte</td>
+              <td className="py-1.5 pr-3 text-right tabular-nums">{usdCurto(m.fechamento.aVista)}</td>
+              <td className="py-1.5 text-right tabular-nums">{usdCurto(m.fechamento.comVendida)}</td>
+            </tr>
+            {m.escorregadas.map((x) => (
+              <tr key={x.escorregada} className={`border-t border-black/5 dark:border-white/10 ${x.escorregada === 0.005 ? "font-semibold" : ""}`}>
+                <td className="py-1.5 pr-3">
+                  parada na vela, {(x.escorregada * 100).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}% de escorregada{x.escorregada === 0.005 ? " ← a do painel" : ""}
+                </td>
+                <td className="py-1.5 pr-3 text-right tabular-nums">{usdCurto(x.aVista)}</td>
+                <td className="py-1.5 text-right tabular-nums">{usdCurto(x.comVendida)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-black/55 dark:text-white/55 max-w-3xl">
+        A escorregada de 0,5% é suposição, não medição: o BTC tem livro fundo, e nada aqui mediu quanto uma ordem parada anda além do nível num
+        dia de repique. Por isso a tabela vai até 4%. Na grade das {g05?.variacoes ?? 64} variações, a compra parada ganha da de fechamento em{" "}
+        {g0?.ganha} sem escorregada, {g05?.ganha} com 0,5% (a pior, {pct((g05?.pior ?? 1) - 1)}) e {g2?.ganha} com 2%. <b>A venda parada reprovou</b>:
+        a 20% abaixo da máxima, no livro, ela renderia {m.vendaParada.publicada !== undefined ? pct(m.vendaParada.publicada - 1) : "mais"} na regra
+        publicada, mas perde da venda no fechamento em {m.vendaParada.perde} de {m.vendaParada.variacoes}, até{" "}
+        {m.vendaParada.pior.razao.toLocaleString("pt-BR", { maximumFractionDigits: 2 })}x — todas com a busca do topo aberta 30 dias ou mais antes.
+        As altas têm pavios de −20% que fecham longe dele, e a ordem vende no pavio. Um penhasco ao lado da regra não é platô: a venda segue no
+        fechamento.
+      </p>
+    </div>
+  );
+}
+
+const NOME_GATILHO: Record<GatilhoZona, string> = {
+  medo: "medo extremo",
+  queda: "queda de 10% no dia",
+  longe: "30% abaixo da EMA 200",
+  rompe: "EMA 200 rompida",
+};
+
+/** A zona dos 364 dias: o pedido de 04/12, medido, e o que cada gatilho diz agora. */
+function ZonaDoFundo({ m, aoVivo, precoAgora, parada }: { m: NonNullable<MedicaoCiclo["zona"]>; aoVivo: ZonaAoVivo | null; precoAgora: number; parada: number | null }) {
+  const anos = [...new Set(m.nomeadas.flatMap((n) => n.ciclos.map((c) => c.fundoDoAno)))].sort();
+  const r = (ano: number) => m.grade.resumo.find((x) => x.fundoDoAno === ano);
+  const r2015 = r(2015);
+  const r2018 = r(2018);
+  const r2022 = r(2022);
+  const r2026 = r(2026);
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="font-semibold text-sm">Entrar antes, na zona dos 364 dias: medo, notícia ruim e EMA 200</h3>
+      <p className="text-xs text-black/55 dark:text-white/55 max-w-3xl">
+        O pedido de 04/12: perto da data do fundo, comprar dentro da vela quando aparecer medo extremo, uma notícia ruim ou a EMA 200 — ou tudo
+        junto —, esperar se nada aparecer, e não precisar acertar o fundo, só chegar perto. A zona abre em topo + 364 dias e fica aberta até a
+        regra publicada comprar. Cada gatilho é uma ordem que se deixa no livro antes de a vela abrir: o <b>medo</b> da véspera (o índice da
+        alternative.me, sem chave, que sai às 00h UTC) compra na abertura; a <b>queda de 10% no dia</b> é uma compra limitada 10% abaixo do
+        fechamento anterior; <b>30% abaixo da EMA 200</b>, uma limitada lá; e a <b>EMA 200 rompida</b>, uma compra parada nela. A notícia ruim em si
+        não dá para medir no passado sem escolher depois quais notícias contam — a queda brusca e o medo são o que ela deixa no preço e no
+        humor do mercado. Comprado, segura até a regra publicada confirmar o fundo; daí em diante as duas são a mesma.
+      </p>
+      <p className="text-sm rounded-lg bg-black/[0.03] dark:bg-white/[0.04] px-3 py-2">
+        <b>Medido, não melhora a regra.</b> Em {m.grade.variacoes} variações (os gatilhos sozinhos e juntos, a zona abrindo 0, 15 ou 30 dias antes),
+        contra a compra parada da regra: no fundo de 2015, {r2015?.perdem} perdem e {r2015?.ganham} ganham (sem índice de medo, que começa em 2018);
+        em 2018, {r2018?.perdem} perdem e {r2018?.ganham} ganham; em 2022, {r2022?.ganham} ganham e {r2022?.perdem} perdem; e no de agora, ainda
+        aberto, {r2026?.perdem} perdem e {r2026?.ganham} ganham. Quando ganha, é a data, não o gatilho: em 2018 a zona abriu um dia depois do
+        fundo e em 2022 sete dias antes — qualquer compra ali ganhava. Em 2015 o fundo veio 46 dias depois da data, e em 2026 a data passou a
+        US$ 80 mil: o medo extremo comprou a US$ 68 mil em 14/11, e o preço foi a US$ 50 mil.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[760px] text-sm">
+          <thead>
+            <tr className="text-left text-xs text-black/45 dark:text-white/45">
+              <th className="py-1.5 pr-3 font-normal">gatilho</th>
+              {anos.map((a) => (
+                <th key={a} className="py-1.5 pr-3 font-normal">
+                  fundo de {a}
+                  {a === anos.at(-1) ? " (aberto)" : ""}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            <tr className="border-t border-black/5 dark:border-white/10 text-black/55 dark:text-white/55">
+              <td className="py-1.5 pr-3">a regra publicada comprou</td>
+              {anos.map((a) => {
+                const c = m.nomeadas[0].ciclos.find((x) => x.fundoDoAno === a);
+                return (
+                  <td key={a} className="py-1.5 pr-3 tabular-nums whitespace-nowrap">
+                    {c?.compraPublicada ? `${data(c.compraPublicada.t)} a ${usd(c.compraPublicada.preco)}` : "ainda não"}
+                    <br />
+                    <span className="text-xs">fundo {c ? `${usd(c.fundo.preco)} em ${data(c.fundo.t)}` : "—"}</span>
+                  </td>
+                );
+              })}
+            </tr>
+            {m.nomeadas.map((n) => (
+              <tr key={n.nome} className="border-t border-black/5 dark:border-white/10 align-top">
+                <td className="py-1.5 pr-3">{n.nome}</td>
+                {anos.map((a) => {
+                  const c = n.ciclos.find((x) => x.fundoDoAno === a);
+                  if (!c) return <td key={a} className="py-1.5 pr-3">—</td>;
+                  return (
+                    <td key={a} className="py-1.5 pr-3 tabular-nums whitespace-nowrap">
+                      {c.entrada ? (
+                        <>
+                          {data(c.entrada.t)} a {usd(c.entrada.preco)}
+                          <br />
+                          <span className={c.aVista > 1.0001 ? "font-semibold" : "text-black/55 dark:text-white/55"}>
+                            {pct(c.aVista - 1)} · pior depois {pct(c.piorDepois ?? 0)}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-black/45 dark:text-white/45">
+                          {n.zona.medo !== undefined && a < 2018 && (n.zona.modo === "todos" || !(n.zona.queda || n.zona.longe || n.zona.rompe)) ? "sem índice de medo (começa em 02/2018)" : "não disparou"}
+                        </span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-black/45 dark:text-white/45 max-w-3xl">
+        Cada célula: o dia e o preço da compra, o patrimônio à vista contra o da regra publicada no fim daquele fundo (no aberto, no último
+        fechamento) e o quanto o preço ainda caiu depois da compra. Com a vendida a diferença tem o mesmo sinal. A EMA 200 rompida para cima
+        nunca dispara antes da regra: perto do fundo o preço está muito abaixo dela.
+      </p>
+      {aoVivo && (
+        <div className="rounded-lg border border-black/10 dark:border-white/10 p-3 text-sm flex flex-col gap-2">
+          <p className="text-[10px] tracking-widest uppercase text-black/45 dark:text-white/45">A zona agora</p>
+          <p className="text-xs text-black/55 dark:text-white/55">
+            Índice de medo e ganância de {new Date(`${aoVivo.medoHoje.dia}T00:00:00Z`).toLocaleDateString("pt-BR", { timeZone: "UTC" })}:{" "}
+            <b>{aoVivo.medoHoje.valor}</b>
+            {aoVivo.medoHoje.valor <= 24 ? " (medo extremo)" : ""}. A regra publicada tem a compra parada a {parada ? usd(parada) : "—"}.
+          </p>
+          <ul className="flex flex-col gap-1.5 list-disc pl-5">
+            {aoVivo.linhas.map((l) => (
+              <li key={l.nome}>
+                <b>{l.nome}:</b>{" "}
+                {!l.agora ? (
+                  "a regra não está procurando fundo."
+                ) : !l.agora.aberta ? (
+                  `a zona abre em ${data(l.agora.abre)}.`
+                ) : l.agora.entrada ? (
+                  <>
+                    comprou em {data(l.agora.entrada.t)} a {usd(l.agora.entrada.preco)} ({NOME_GATILHO[l.agora.entrada.gatilho]}) e está{" "}
+                    {pct(precoAgora / l.agora.entrada.preco - 1)}.{" "}
+                    {parada !== null && l.agora.entrada.preco > parada * 1.005
+                      ? `Já perde da regra: a mínima já foi abaixo de ~${usd(l.agora.entrada.preco / 1.2 / 1.005)}, e a compra parada sai no máximo a ~${usd(parada * 1.005)}.`
+                      : `Ganha da regra se a mínima não passar de ~${usd(l.agora.entrada.preco / 1.2 / 1.005)} para baixo; abaixo disso, a compra parada sai mais barata que ela.`}
+                  </>
+                ) : l.agora.ordens.length === 0 ? (
+                  "nada no livro."
+                ) : (
+                  <>
+                    esperando —{" "}
+                    {l.agora.ordens
+                      .map((o) =>
+                        o.gatilho === "medo"
+                          ? `medo de ontem ${o.medo ?? "sem leitura"}${o.dispara ? ", compra na abertura" : ""}`
+                          : o.nivel === null
+                            ? `${NOME_GATILHO[o.gatilho]}: sem ordem (o preço já está acima da EMA)`
+                            : `${o.tipo === "limitada" ? "limitada" : "parada"} a ${usd(o.nivel)} (${NOME_GATILHO[o.gatilho]})${o.ultimo ? `, disparou por último em ${data(o.ultimo.t)}` : ""}`,
+                      )
+                      .join("; ")}
+                    .
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+          <p className="text-xs text-black/50 dark:text-white/50">
+            O que isso diz sobre “estamos perto do fundo”: a compra parada da regra só sai 20% acima da menor mínima, então quem comprou pela
+            zona perto de US$ 51–53 mil ganha dela se o BTC não for muito abaixo de US$ 43 mil antes de virar — e perde se for. O padrão não
+            sabe qual dos dois; nos três fundos anteriores, a zona não ganhou de forma que dê para separar da sorte da data.
+          </p>
+        </div>
+      )}
+    </div>
   );
 }
 
@@ -587,7 +838,7 @@ export function LivroDeOrdens({
         <table className="w-full min-w-[720px] text-sm whitespace-nowrap">
           <thead>
             <tr className="text-left text-xs text-black/45 dark:text-white/45">
-              <th className="py-1.5 pr-3 font-normal">abertura de</th>
+              <th className="py-1.5 pr-3 font-normal">dia</th>
               <th className="py-1.5 pr-3 font-normal">ordem</th>
               <th className="py-1.5 pr-3 font-normal text-right">preço</th>
               <th className="py-1.5 pr-3 font-normal text-right">taxa</th>

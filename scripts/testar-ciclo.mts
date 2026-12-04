@@ -7,11 +7,15 @@
  * "fundo falso" e a data anda para frente, e o calendário literal cai nas
  * datas do post. E, desde 03/12, como um trader de verdade: só vela fechada
  * decide, a ordem do fechamento sai na ABERTURA seguinte, a decisão do último
- * dia fica pendente, e a vendida de um dia foi decidida na véspera.
+ * dia fica pendente, e a vendida de um dia foi decidida na véspera. E, desde
+ * 04/12, a compra PARADA: o nível sai do último fechamento, executa dentro da
+ * vela que o alcança, no nível ou na abertura que já abre acima, e a vendida
+ * fecha no mesmo preço. E a zona dos 364 dias: cada gatilho é uma ordem que
+ * existia antes da vela, o medo é o da véspera, e nada compra antes da data.
  *
  * Rode com: npm run testar-ciclo
  */
-import { diasDasVelas, agendaDasDatas, simularExposicao, REGRAS_CICLO, REGRAS_VENDIDA, emaDiaria, financiamentoDiario, simularComVendida, quedaMaxima, simularAdaptativo, simularCalendario, simularMedia, type DiaBtc, type RegrasCiclo } from "../lib/cicloBtc";
+import { agendaDaPublicada, agendaParaOutraMoeda, simularZona, type RegrasZona, diasDasVelas, agendaDasDatas, simularExposicao, REGRAS_CICLO, REGRAS_VENDIDA, emaDiaria, financiamentoDiario, simularComVendida, quedaMaxima, simularAdaptativo, simularCalendario, simularMedia, type DiaBtc, type RegrasCiclo } from "../lib/cicloBtc";
 
 let falhas = 0;
 function confere(nome: string, ok: boolean, obtido: string): void {
@@ -21,8 +25,13 @@ function confere(nome: string, ok: boolean, obtido: string): void {
 
 const DIA = 86_400;
 const T0 = Date.UTC(2020, 0, 1) / 1000;
-/** Regras pequenas para os testes caberem em poucos dias: fundo em 10, topo em 20, só pelos 20%. */
-const R: RegrasCiclo = { ...REGRAS_CICLO, diasAteFundo: 10, diasAteTopo: 20, custo: 0, compra: "subida", venda: "queda" };
+/**
+ * Regras pequenas para os testes caberem em poucos dias: fundo em 10, topo em
+ * 20, só pelos 20%, e a compra decidida no FECHAMENTO — a ordem parada
+ * (`naVela`) tem a seção dela, `RV`.
+ */
+const R: RegrasCiclo = { ...REGRAS_CICLO, diasAteFundo: 10, diasAteTopo: 20, custo: 0, compra: "subida", venda: "queda", naVela: false, escorregada: 0 };
+const RV: RegrasCiclo = { ...R, naVela: true };
 const SEM = { t: T0, preco: 100 };
 
 /** Uma série a partir de fechamentos; máxima e mínima iguais ao fechamento. */
@@ -206,6 +215,127 @@ console.log("\ncomo um trader de verdade");
   confere("o salto entre o fechamento e a abertura é do trader (95)", r.marcas[0]?.preco === 95, String(r.marcas[0]?.preco));
   const e = simularExposicao(serie([100, 100, 100]).map((d, i) => (i === 1 ? { ...d, abre: 110 } : d)), [{ t: T0 + DIA, alvo: 1 }], () => 0, 0, T0);
   confere("a agenda também sai na abertura (110)", e.operacoes[0]?.preco === 110, String(e.operacoes[0]?.preco));
+}
+
+console.log("\na compra parada, dentro da vela");
+{
+  /** Uma vela com abertura, máxima, mínima e fechamento próprios. */
+  const v = (i: number, abre: number, alta: number, baixa: number, fecho: number): DiaBtc => ({ t: T0 + i * DIA, abre, alta, baixa, fecho });
+  const antes = (n: number) => Array.from({ length: n }, (_, i) => v(i, 100, 100, 100, 100));
+  // A busca abre no dia 10; mínima 69 → a compra parada fica em 82,8 desde o fechamento do dia 10.
+  const base = [...antes(10), v(10, 80, 80, 69, 70), v(11, 70, 75, 70, 74)];
+  const r = simularAdaptativo([...base, v(12, 76, 85, 75, 84), v(13, 84, 90, 84, 90)], RV, SEM);
+  const c = r.marcas[0];
+  confere("executa na vela que alcança o nível (dia 12, a 82,8)", c !== undefined && dia(c.t) === 12 && Math.abs(c.preco - 82.8) < 1e-9 && c.parada === true, c ? `dia ${dia(c.t)} a ${c.preco}` : "nenhuma");
+  confere("armada no fechamento da véspera (11)", c !== undefined && dia(c.decidida) === 11, c ? `dia ${dia(c.decidida)}` : "—");
+  const fech = simularAdaptativo([...base, v(12, 76, 85, 75, 84), v(13, 84, 90, 84, 90)], R, SEM).marcas[0];
+  confere("no fechamento a mesma regra pagava a abertura do dia 13 (84)", fech !== undefined && dia(fech.t) === 13 && fech.preco === 84, fech ? `dia ${dia(fech.t)} a ${fech.preco}` : "nenhuma");
+  const salto = simularAdaptativo([...base, v(12, 90, 95, 89, 94)], RV, SEM).marcas[0];
+  confere("a vela que já abre acima executa na abertura (90)", salto?.preco === 90, String(salto?.preco));
+  // Mínima nova E repique no mesmo dia: a ordem estava em 82,8 e executa lá; o fundo é o de ontem.
+  const pavio = simularAdaptativo([...base, v(12, 74, 83, 60, 65)], RV, SEM);
+  confere("mínima nova na vela da ordem: executa no nível, fundo 69", pavio.marcas[0]?.preco === 82.8 && pavio.extremos[0]?.preco === 69, `${pavio.marcas[0]?.preco}, fundo ${pavio.extremos[0]?.preco}`);
+  // No dia em que a busca abre não há ordem: o candidato nasce naquela vela.
+  const abre = simularAdaptativo([...antes(10), v(10, 80, 70, 50, 55), v(11, 55, 58, 54, 57)], RV, SEM);
+  confere("no 1º dia da busca não há ordem parada (70 ≥ 60 não compra)", abre.marcas.length === 0 && abre.estado.parada?.nivel === 60, `${abre.marcas.length} operação(ões), parada ${abre.estado.parada?.nivel}`);
+  const esc = simularAdaptativo([...base, v(12, 76, 83, 75, 82)], { ...RV, escorregada: 0.01 }, SEM).marcas[0];
+  confere("a escorregada cobra acima do nível, sem passar da máxima (83)", esc?.preco === 83, String(esc?.preco));
+  const esc2 = simularAdaptativo([...base, v(12, 76, 90, 75, 88)], { ...RV, escorregada: 0.01 }, SEM).marcas[0];
+  confere("e é 1% acima do nível quando a vela vai além (83,628)", esc2 !== undefined && Math.abs(esc2.preco - 83.628) < 1e-9, String(esc2?.preco));
+  confere("o estado mostra a ordem armada para a vela seguinte", r.estado.parada === null && simularAdaptativo(base, RV, SEM).estado.parada?.nivel === 82.8, `${simularAdaptativo(base, RV, SEM).estado.parada?.nivel}`);
+  const a = simularAdaptativo([...base, v(12, 76, 85, 75, 84), v(13, 1, 1, 1, 1)], RV, SEM).marcas[0];
+  const b = simularAdaptativo([...base, v(12, 76, 85, 75, 84), v(13, 999, 999, 999, 999)], RV, SEM).marcas[0];
+  confere("o que vem depois da vela não muda a execução", a?.preco === b?.preco && a?.t === b?.t, `${a?.preco} = ${b?.preco}`);
+
+  // A vendida fecha junto, no preço da ordem: fundo 50 (dia 10), venda a 160 (dia 34), busca do fundo no 41.
+  const f = [...new Array(10).fill(100), 50, 55, 61, ...new Array(18).fill(100), 200, 180, 160, 120, 100, 80, 80, 80, 80, 80];
+  const s = [...serie(f), v(41, 80, 80, 70, 72), v(42, 72, 80, 72, 78), v(43, 79, 90, 78, 88), v(44, 88, 90, 88, 89)];
+  const V = { ...REGRAS_VENDIDA, custoLado: 0 };
+  const com = simularComVendida(s, RV, V, () => 0, SEM);
+  const p = com.pernas[0];
+  confere("a compra parada fecha a vendida na mesma vela e preço (43, a 84)", p !== undefined && p.ate !== null && dia(p.ate) === 43 && Math.abs(p.saida - 84) < 1e-9, p ? `ate ${p.ate === null ? "—" : dia(p.ate)} a ${p.saida}` : "nenhuma");
+  const ag = agendaDaPublicada(com);
+  const item = ag.find((x) => dia(x.t) === 43);
+  confere("o livro de ordens leva o preço da ordem parada", item?.alvo === 1 && Math.abs((item?.preco ?? 0) - 84) < 1e-9, `${item?.alvo} a ${item?.preco}`);
+  const livro = simularExposicao(s, ag, () => 0, 0, T0);
+  const op = livro.operacoes.find((o) => dia(o.t) === 43);
+  confere("e a ordem sai nele", op !== undefined && Math.abs(op.preco - 84) < 1e-9, String(op?.preco));
+  const fora = simularExposicao(s, [{ t: T0 + 43 * DIA, alvo: 1, preco: 200 }], () => 0, 0, T0).operacoes[0];
+  confere("preço fora da vela não vale: sai na abertura (79)", fora?.preco === 79, String(fora?.preco));
+  const outra = agendaParaOutraMoeda(com).find((x) => x.alvo === 1 && x.t > T0 + 40 * DIA);
+  confere("em outra moeda a ordem parada sai na abertura seguinte (44)", outra !== undefined && dia(outra.t) === 44 && outra.preco === undefined, outra ? `dia ${dia(outra.t)}` : "nenhuma");
+}
+
+console.log("\na zona dos 364 dias");
+{
+  const v = (i: number, abre: number, alta: number, baixa: number, fecho: number): DiaBtc => ({ t: T0 + i * DIA, abre, alta, baixa, fecho });
+  // A mesma série da vendida: topo 200 no dia 31, venda no 34, a busca do fundo abre no 41 e a publicada compra no 43, a 84.
+  const f = [...new Array(10).fill(100), 50, 55, 61, ...new Array(18).fill(100), 200, 180, 160, 120, 100, 80, 80, 80, 80, 80];
+  const RZ: RegrasCiclo = { ...RV, emaDias: 5 };
+  const V = { ...REGRAS_VENDIDA, custoLado: 0 };
+  const com = (s: DiaBtc[]) => simularComVendida(s, RZ, V, () => 0, SEM);
+  const fim = [v(42, 72, 80, 72, 78), v(43, 79, 90, 78, 88), v(44, 88, 90, 88, 89)];
+  const comDia41 = (d41: DiaBtc) => [...serie(f), d41, ...fim];
+  const s = comDia41(v(41, 80, 80, 70, 72));
+  const nenhum = () => undefined;
+  const Q: RegrasZona = { antecedencia: 0, queda: 0.1, modo: "qualquer", janela: 30 };
+  /** As entradas do 2º período (o do topo 31), em "dia a preço gatilho". */
+  const entradas = (serie_: DiaBtc[], z: RegrasZona, medo: (t: number) => number | undefined = nenhum) =>
+    simularZona(serie_, com(serie_), medo, z, RZ).entradas.filter((e) => dia(e.topo) === 31);
+  const txt = (e: { t: number; preco: number; gatilho: string }[]) => e.map((x) => `dia ${dia(x.t)} a ${+x.preco.toFixed(4)} (${x.gatilho})`).join("; ") || "nenhuma";
+
+  const q = entradas(s, Q);
+  confere("queda: limitada 10% abaixo do fechamento de ontem (dia 41 a 72)", q.length === 1 && dia(q[0].t) === 41 && q[0].preco === 72, txt(q));
+  const cedo = entradas(s, { ...Q, antecedencia: 7 });
+  confere("7 dias antes da data a zona abre no 34 (a 144, 10% abaixo de 160)", cedo.length === 1 && dia(cedo[0].t) === 34 && Math.abs(cedo[0].preco - 144) < 1e-9, txt(cedo));
+  confere("e sem antecedência as quedas dos dias 34 a 36 não compram", q.every((e) => dia(e.t) >= 41), txt(q));
+  const encosta = entradas(comDia41(v(41, 80, 80, 72, 72)), Q);
+  confere("a limitada que só encosta no nível não executa", encosta.length === 0, txt(encosta));
+  const buraco = entradas(comDia41(v(41, 65, 70, 60, 68)), Q);
+  confere("a vela que abre abaixo do nível executa na abertura (65)", buraco[0]?.preco === 65, txt(buraco));
+
+  const M: RegrasZona = { antecedencia: 0, medo: 24, modo: "qualquer", janela: 30 };
+  const so = (d: number) => (t: number) => (dia(t) === d ? 20 : 50);
+  const m40 = entradas(s, M, so(40));
+  confere("o medo da véspera (dia 40) compra na abertura do 41 (80)", m40.length === 1 && dia(m40[0].t) === 41 && m40[0].preco === 80, txt(m40));
+  const m42 = entradas(s, M, so(42));
+  confere("o medo do próprio dia não compra no dia (42 → só no 43, já comprado)", m42.length === 0, txt(m42));
+  const mq = entradas(s, { ...Q, medo: 24 }, so(40));
+  confere("medo e queda na mesma vela: o medo compra antes, na abertura (80)", mq[0]?.preco === 80 && mq[0]?.gatilho === "medo", txt(mq));
+
+  const T: RegrasZona = { antecedencia: 0, medo: 24, queda: 0.1, modo: "todos", janela: 30 };
+  const todos = entradas(s, T, so(41));
+  confere("todos: queda no 41, medo no 42 → compra quando o último dispara (42)", todos.length === 1 && dia(todos[0].t) === 42 && todos[0].preco === 72, txt(todos));
+  const juntos = entradas(s, T, so(40));
+  confere("todos: medo na abertura do 41 e a queda só na vela → a 72, não a 80", juntos.length === 1 && dia(juntos[0].t) === 41 && juntos[0].preco === 72 && juntos[0].gatilho === "queda", txt(juntos));
+  const curta = entradas(s, { ...T, janela: 0 }, so(41));
+  confere("todos com janela de 0 dias: separados por um dia, não compra", curta.length === 0, txt(curta));
+
+  const rompe = comDia41(v(41, 80, 90, 70, 85));
+  const ema40 = emaDiaria(rompe, 5)[40];
+  const r1 = entradas(rompe, { antecedencia: 0, rompe: true, modo: "qualquer", janela: 30 });
+  confere("EMA rompida: parada na EMA de ontem, com ontem abaixo dela", r1.length === 1 && Math.abs(r1[0].preco - ema40) < 1e-9, `${txt(r1)}, EMA ${ema40.toFixed(4)}`);
+  const r2 = entradas(rompe, { ...Q, rompe: true });
+  confere("queda (72) e EMA (86,3) na mesma vela: vale o maior preço", r2[0]?.gatilho === "rompe" && Math.abs(r2[0].preco - ema40) < 1e-9, txt(r2));
+
+  const depois = (d: number) => [...serie(f), v(41, 80, 80, 70, 72), v(42, d, d, d, d), v(43, d, d, d, d), v(44, d, d, d, d)];
+  const a = entradas(depois(1), Q);
+  const b = entradas(depois(999), Q);
+  confere("o que vem depois da vela não muda a compra da zona", txt(a) === txt(b) && dia(a[0]?.t ?? 0) === 41, `${txt(a)} = ${txt(b)}`);
+
+  const ag = simularZona(s, com(s), nenhum, Q, RZ).agenda();
+  const i41 = ag.find((x) => dia(x.t) === 41);
+  confere("no livro: compra no 41 a 72, fechando a vendida (−1 → 1)", i41?.alvo === 1 && i41.preco === 72 && ag.some((x) => dia(x.t) === 34 && x.alvo === -1), ag.map((x) => `${dia(x.t)}:${x.alvo}`).join(" "));
+  confere("e segura até a publicada comprar (sem ordem no 43)", !ag.some((x) => dia(x.t) === 43), ag.map((x) => `${dia(x.t)}:${x.alvo}`).join(" "));
+
+  const ate40 = serie(f);
+  const agora = simularZona(ate40, com(ate40), so(40), { antecedencia: 0, medo: 24, queda: 0.1, rompe: true, modo: "qualquer", janela: 30 }, RZ).agora;
+  const ordem = (g: string) => agora?.ordens.find((o) => o.gatilho === g);
+  confere("agora (fechou o 40): a zona abre amanhã, ordens armadas", agora?.aberta === true && dia(agora.abre) === 41 && agora.entrada === null, `abre ${dia(agora?.abre ?? 0)}`);
+  confere("limitada a 72, parada na EMA, o medo de hoje (20) compra na abertura", ordem("queda")?.nivel === 72 && Math.abs((ordem("rompe")?.nivel ?? 0) - emaDiaria(ate40, 5)[40]) < 1e-9 && ordem("medo")?.dispara === true, `${ordem("queda")?.nivel}, ${ordem("rompe")?.nivel?.toFixed(2)}, medo ${ordem("medo")?.medo}`);
+  const ate42 = s.slice(0, 43);
+  const comprada = simularZona(ate42, com(ate42), nenhum, Q, RZ).agora;
+  confere("depois de comprar, o agora mostra a compra e nenhuma ordem", comprada?.entrada !== null && dia(comprada?.entrada?.t ?? 0) === 41 && comprada?.ordens.length === 0, comprada?.entrada ? `dia ${dia(comprada.entrada.t)}` : "—");
 }
 
 console.log("\nlixo e queda");
