@@ -307,6 +307,33 @@ const DIA = 86_400;
 
 export type TipoMarca = "compra" | "venda" | "fundo falso" | "topo falso";
 
+/**
+ * Por que a regra operou, com os números que ela leu — para a tela desenhar a
+ * conta e qualquer um conferir no gráfico diário. Gravado na hora da decisão,
+ * e não deduzido depois: a tela não refaz a regra.
+ *
+ * Unidades: preços em DÓLARES; `t` e `abriu`, SEGUNDOS.
+ */
+export interface MotivoMarca {
+  /**
+   * A regra que disparou: `subida` (o fundo confirmado pela volta de 20%),
+   * `queda` (o topo confirmado por 20% abaixo da máxima), `media` (o fechamento
+   * do outro lado da EMA), `capitulacao`, ou o extremo confirmado que um
+   * fechamento desfez (`fundo falso`, `topo falso`).
+   */
+  regra: "subida" | "queda" | "media" | "capitulacao" | "fundo falso" | "topo falso";
+  /** O extremo de referência: o candidato que a regra confirmou, ou o confirmado que foi desfeito. */
+  extremo: { t: number; preco: number };
+  /** O preço cruzado: o nível da ordem parada, o do fechamento (extremo × 1,2 ou × 0,8), a EMA, ou o próprio extremo nos falsos. */
+  nivel: number;
+  /** O fechamento que decidiu; nulo na ordem parada, que não espera fechamento. */
+  fecho: number | null;
+  /** A EMA no fechamento da decisão (na ordem parada, na véspera). NaN sem dias bastantes. */
+  ema: number;
+  /** Quando a busca que achou este extremo abriu; nulo nos falsos, que não esperam data. */
+  abriu: number | null;
+}
+
 export interface Marca {
   /** O dia em que a ordem SAIU (na abertura dele). */
   t: number;
@@ -322,6 +349,8 @@ export interface Marca {
   parada?: boolean;
   /** Patrimônio depois da operação, em dólares. */
   patrimonio: number;
+  /** Por que operou. */
+  motivo?: MotivoMarca;
 }
 
 export interface Extremo {
@@ -385,7 +414,23 @@ export interface Resultado {
    * `busca` é o mesmo topo, mas contando a semente: é dele que a busca do fundo
    * conta os dias, e é o que a zona do fundo (`simularZona`) lê.
    */
-  dias?: { t: number; fecho: number; comprado: boolean; topo: number | null; busca: number | null }[];
+  dias?: {
+    t: number;
+    fecho: number;
+    comprado: boolean;
+    topo: number | null;
+    busca: number | null;
+    /** O que a regra procurava ao abrir o dia (antes das decisões dele). */
+    procura?: "fundo" | "topo";
+    /** O extremo candidato que valeu no dia (a menor mínima ou a maior máxima desde a abertura da busca); nulo fora da busca. */
+    ref?: number | null;
+    /**
+     * O nível que disparava a regra NO dia: a compra parada armada na véspera
+     * (`naVela`), ou o fechamento que confirma (ref × 1,2 na compra, ref × 0,8
+     * na venda). Nulo fora da busca e no primeiro dia dela com a ordem parada.
+     */
+    nivel?: number | null;
+  }[];
 }
 
 /**
@@ -408,9 +453,9 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
   let candidato: { t: number; preco: number } | null = null;
 
   // A decisão do fechamento vira ordem; a ordem sai na abertura seguinte.
-  let pendente: { tipo: TipoMarca; compra: boolean; decidida: number; precoDecisao: number } | null = null;
-  const ordenar = (d: DiaBtc, tipo: TipoMarca, compra: boolean) => {
-    pendente = { tipo, compra, decidida: d.t, precoDecisao: d.fecho };
+  let pendente: { tipo: TipoMarca; compra: boolean; decidida: number; precoDecisao: number; motivo: MotivoMarca } | null = null;
+  const ordenar = (d: DiaBtc, tipo: TipoMarca, compra: boolean, motivo: MotivoMarca) => {
+    pendente = { tipo, compra, decidida: d.t, precoDecisao: d.fecho, motivo };
   };
   const executar = (i: number) => {
     const o = pendente!;
@@ -425,13 +470,13 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
       caixa = btc * p * (1 - regras.custo);
       btc = 0;
     }
-    marcas.push({ t: dias[i].t, decidida: o.decidida, tipo: o.tipo, preco: p, patrimonio: caixa + btc * p });
+    marcas.push({ t: dias[i].t, decidida: o.decidida, tipo: o.tipo, preco: p, patrimonio: caixa + btc * p, motivo: o.motivo });
   };
   // A compra parada executa na hora, dentro da vela, ao preço `p`.
-  const executarParada = (i: number, p: number, armada: number) => {
+  const executarParada = (i: number, p: number, armada: number, motivo: MotivoMarca) => {
     btc = (caixa * (1 - regras.custo)) / p;
     caixa = 0;
-    marcas.push({ t: dias[i].t, decidida: armada, tipo: "compra", preco: p, patrimonio: btc * p, parada: true });
+    marcas.push({ t: dias[i].t, decidida: armada, tipo: "compra", preco: p, patrimonio: btc * p, parada: true, motivo });
   };
   const confirmarFundo = (d: DiaBtc) => {
     const c = candidato!;
@@ -459,6 +504,9 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
     if (d.t < semente.t || !Number.isFinite(d.fecho) || d.fecho <= 0) continue;
     if (pendente) executar(i);
     const comprado = btc > 0;
+    const procuraHoje = procurando;
+    let refHoje: number | null = null;
+    let nivelHoje: number | null = null;
     // A compra parada desta vela: armada no fechamento anterior, antes de a vela existir.
     const nivelCompra = procurando === "fundo" && d.t >= abre && !comprado ? compraParada() : NaN;
     const nivelVenda = procurando === "topo" && d.t >= abre ? vendaParada() : NaN;
@@ -467,7 +515,7 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
     // comprada, ou o topo superado com ela vendida. A busca do mesmo extremo
     // recomeça HOJE — é o candidato andando para frente.
     if (ancora.tipo === "fundo" && procurando === "topo" && comprado && d.fecho < ancora.preco) {
-      ordenar(d, "fundo falso", false);
+      ordenar(d, "fundo falso", false, { regra: "fundo falso", extremo: { t: ancora.t, preco: ancora.preco }, nivel: ancora.preco, fecho: d.fecho, ema: ema[i], abriu: null });
       extremos.pop();
       const anterior = extremos.at(-1);
       ancora = anterior ? { t: anterior.t, preco: anterior.preco, tipo: "topo" } : { ...semente, tipo: "topo" };
@@ -475,7 +523,7 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
       abre = d.t;
       candidato = { t: d.t, preco: d.baixa };
     } else if (ancora.tipo === "topo" && procurando === "fundo" && !comprado && extremos.length > 0 && d.fecho > ancora.preco) {
-      ordenar(d, "topo falso", true);
+      ordenar(d, "topo falso", true, { regra: "topo falso", extremo: { t: ancora.t, preco: ancora.preco }, nivel: ancora.preco, fecho: d.fecho, ema: ema[i], abriu: null });
       extremos.pop();
       const anterior = extremos.at(-1)!;
       ancora = { t: anterior.t, preco: anterior.preco, tipo: "fundo" };
@@ -486,19 +534,33 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
       // A compra parada foi alcançada: executa no nível, ou na abertura se a
       // vela já abriu acima dele. O fundo confirmado é o candidato de ontem —
       // a mínima de hoje pode ter vindo antes ou depois, e a ordem estava lá.
-      executarParada(i, Math.min(d.alta, Math.max(abertura(dias, i), nivelCompra) * (1 + (regras.escorregada ?? 0))), anteriorT);
+      refHoje = candidato!.preco;
+      nivelHoje = nivelCompra;
+      executarParada(i, Math.min(d.alta, Math.max(abertura(dias, i), nivelCompra) * (1 + (regras.escorregada ?? 0))), anteriorT, {
+        regra: "subida",
+        extremo: { ...candidato! },
+        nivel: nivelCompra,
+        fecho: null,
+        ema: i > 0 ? ema[i - 1] : NaN,
+        abriu: abre,
+      });
       confirmarFundo(d);
     } else if (d.baixa <= nivelVenda) {
+      refHoje = candidato!.preco;
+      nivelHoje = nivelVenda;
       if (comprado) {
         const p = Math.max(d.baixa, Math.min(abertura(dias, i), nivelVenda) * (1 - (regras.escorregada ?? 0)));
         caixa = btc * p * (1 - regras.custo);
         btc = 0;
-        marcas.push({ t: d.t, decidida: anteriorT, tipo: "venda", preco: p, patrimonio: caixa, parada: true });
+        const motivo: MotivoMarca = { regra: "queda", extremo: { ...candidato! }, nivel: nivelVenda, fecho: null, ema: i > 0 ? ema[i - 1] : NaN, abriu: abre };
+        marcas.push({ t: d.t, decidida: anteriorT, tipo: "venda", preco: p, patrimonio: caixa, parada: true, motivo });
       }
       confirmarTopo(d);
     } else if (d.t >= abre) {
       if (procurando === "fundo") {
         if (!candidato || d.baixa < candidato.preco) candidato = { t: d.t, preco: d.baixa };
+        refHoje = candidato.preco;
+        nivelHoje = regras.naVela && regras.compra === "subida" ? (Number.isFinite(nivelCompra) ? nivelCompra : null) : candidato.preco * (1 + regras.subidaConfirma);
         const subiu = d.fecho >= candidato.preco * (1 + regras.subidaConfirma);
         const acima = d.fecho > ema[i];
         let brusca = false;
@@ -509,15 +571,22 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
           brusca = pico > 0 && d.fecho <= pico * (1 - regras.capitulacao.queda);
         }
         if (brusca || (regras.compra === "subida" ? subiu : regras.compra === "media" ? acima : subiu && acima)) {
-          ordenar(d, "compra", true);
+          const regra = brusca && !(regras.compra === "subida" ? subiu : regras.compra === "media" ? acima : subiu && acima) ? "capitulacao" : regras.compra === "media" ? "media" : "subida";
+          const nivel = regra === "media" ? ema[i] : regra === "capitulacao" ? d.fecho : regras.compra === "ambos" ? Math.max(candidato.preco * (1 + regras.subidaConfirma), ema[i]) : candidato.preco * (1 + regras.subidaConfirma);
+          ordenar(d, "compra", true, { regra, extremo: { ...candidato }, nivel, fecho: d.fecho, ema: ema[i], abriu: abre });
           confirmarFundo(d);
         }
       } else {
         if (!candidato || d.alta > candidato.preco) candidato = { t: d.t, preco: d.alta };
-        const caiu = d.fecho <= candidato.preco * (1 - regras.quedaConfirma);
+        refHoje = candidato.preco;
+        const porQueda = candidato.preco * (1 - regras.quedaConfirma);
+        nivelHoje = regras.venda === "queda" ? porQueda : regras.venda === "media" ? ema[i] : Number.isFinite(ema[i]) ? Math.max(porQueda, ema[i]) : porQueda;
+        const caiu = d.fecho <= porQueda;
         const abaixo = d.fecho < ema[i];
         if (regras.venda === "queda" ? caiu : regras.venda === "media" ? abaixo : caiu || abaixo) {
-          if (btc > 0) ordenar(d, "venda", false);
+          // Com os dois sinais no mesmo fechamento, vale a queda de 20%: é a regra do post.
+          const regra = regras.venda === "media" || (regras.venda === "primeiro" && !caiu) ? "media" : "queda";
+          if (btc > 0) ordenar(d, "venda", false, { regra, extremo: { ...candidato }, nivel: regra === "media" ? ema[i] : porQueda, fecho: d.fecho, ema: ema[i], abriu: abre });
           confirmarTopo(d);
         }
       }
@@ -528,7 +597,7 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
     const p = pendente as { compra: boolean } | null;
     const amanhaComprado = p ? p.compra : btc > 0;
     const busca = !amanhaComprado && procurando === "fundo" && ancora.tipo === "topo" ? ancora.t : null;
-    linha.push({ t: d.t, fecho: d.fecho, comprado: btc > 0, topo: busca !== null && extremos.length > 0 ? busca : null, busca });
+    linha.push({ t: d.t, fecho: d.fecho, comprado: btc > 0, topo: busca !== null && extremos.length > 0 ? busca : null, busca, procura: procuraHoje, ref: refHoje, nivel: nivelHoje });
   }
 
   const ultimo = dias.at(-1)!;

@@ -1,5 +1,5 @@
 {
- "geradoEm": "2026-12-04T11:36:15.127Z",
+ "geradoEm": "2026-12-04T12:22:50.173Z",
  "fonte": "Bitstamp, fechamentos diários",
  "ate": 1796256000,
  "regras": {
@@ -30,14 +30,36 @@
     "tipo": "compra",
     "preco": 183.79439999999997,
     "patrimonio": 9990,
-    "parada": true
+    "parada": true,
+    "motivo": {
+     "regra": "subida",
+     "extremo": {
+      "t": 1421193600,
+      "preco": 152.4
+     },
+     "nivel": 182.88,
+     "fecho": null,
+     "ema": 402.2616865916485,
+     "abriu": 1417219200
+    }
    },
    {
     "t": 1513900800,
     "decidida": 1513814400,
     "tipo": "venda",
     "preco": 15600,
-    "patrimonio": 847077.7999764957
+    "patrimonio": 847077.7999764957,
+    "motivo": {
+     "regra": "queda",
+     "extremo": {
+      "t": 1513468800,
+      "preco": 19666
+     },
+     "nivel": 15732.800000000001,
+     "fecho": 15600.01,
+     "ema": 6682.828994926606,
+     "abriu": 1513123200
+    }
    },
    {
     "t": 1545177600,
@@ -45,14 +67,36 @@
     "tipo": "compra",
     "preco": 3832.945379999999,
     "patrimonio": 846230.7221765192,
-    "parada": true
+    "parada": true,
+    "motivo": {
+     "regra": "subida",
+     "extremo": {
+      "t": 1544918400,
+      "preco": 3178.23
+     },
+     "nivel": 3813.8759999999997,
+     "fecho": null,
+     "ema": 6093.223013289604,
+     "abriu": 1544918400
+    }
    },
    {
     "t": 1638662400,
     "decidida": 1638576000,
     "tipo": "venda",
     "preco": 49240.81,
-    "patrimonio": 10860425.337094137
+    "patrimonio": 10860425.337094137,
+    "motivo": {
+     "regra": "queda",
+     "extremo": {
+      "t": 1636934400,
+      "preco": 66387.4
+     },
+     "nivel": 53109.92,
+     "fecho": 49234.97,
+     "ema": 50116.05894332192,
+     "abriu": 1636848000
+    }
    },
    {
     "t": 1673481600,
@@ -60,28 +104,72 @@
     "tipo": "compra",
     "preco": 18667.674,
     "patrimonio": 10849564.911757044,
-    "parada": true
+    "parada": true,
+    "motivo": {
+     "regra": "subida",
+     "extremo": {
+      "t": 1668988800,
+      "preco": 15479
+     },
+     "nivel": 18574.8,
+     "fecho": null,
+     "ema": 21021.262595201624,
+     "abriu": 1668384000
+    }
    },
    {
     "t": 1761177600,
     "decidida": 1761091200,
     "tipo": "venda",
     "preco": 107572,
-    "patrimonio": 62457823.470178515
+    "patrimonio": 62457823.470178515,
+    "motivo": {
+     "regra": "media",
+     "extremo": {
+      "t": 1761004800,
+      "preco": 114088
+     },
+     "nivel": 108096.76905856293,
+     "fecho": 107595,
+     "ema": 108096.76905856293,
+     "abriu": 1760918400
+    }
    },
    {
     "t": 1761523200,
     "decidida": 1761436800,
     "tipo": "topo falso",
     "preco": 114551,
-    "patrimonio": 62395365.64670834
+    "patrimonio": 62395365.64670834,
+    "motivo": {
+     "regra": "topo falso",
+     "extremo": {
+      "t": 1761004800,
+      "preco": 114088
+     },
+     "nivel": 114088,
+     "fecho": 114551,
+     "ema": 108244.31730297391,
+     "abriu": null
+    }
    },
    {
     "t": 1761868800,
     "decidida": 1761782400,
     "tipo": "venda",
     "preco": 108307,
-    "patrimonio": 58935295.30279912
+    "patrimonio": 58935295.30279912,
+    "motivo": {
+     "regra": "media",
+     "extremo": {
+      "t": 1761523200,
+      "preco": 116381
+     },
+     "nivel": 108364.80592142136,
+     "fecho": 108306,
+     "ema": 108364.80592142136,
+     "abriu": 1761436800
+    }
    }
   ],
   "extremos": [

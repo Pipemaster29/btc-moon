@@ -12,6 +12,8 @@
  * vela que o alcança, no nível ou na abertura que já abre acima, e a vendida
  * fecha no mesmo preço. E a zona dos 364 dias: cada gatilho é uma ordem que
  * existia antes da vela, o medo é o da véspera, e nada compra antes da data.
+ * E o MOTIVO de cada operação, que a tela desenha: o extremo, o nível cruzado
+ * e o fechamento que decidiu são os que a regra leu naquele dia.
  *
  * Rode com: npm run testar-ciclo
  */
@@ -72,6 +74,8 @@ console.log("\no fundo falso");
   confere("compra, fundo falso, compra — cada uma na abertura seguinte", tipos === "compra@13 fundo falso@15 compra@17", tipos);
   confere("sobra um fundo só, o novo (40)", r.extremos.length === 1 && r.extremos[0].preco === 40, r.extremos.map((e) => e.preco).join(","));
   confere("e a contagem do topo parte dele", r.estado.ancora.preco === 40 && r.estado.procurando === "topo", `${r.estado.ancora.preco} ${r.estado.procurando}`);
+  const mf = r.marcas[1]?.motivo;
+  confere("motivo do fundo falso: fechou a 49 abaixo do fundo de 50 (dia 10)", mf?.regra === "fundo falso" && mf.extremo.preco === 50 && dia(mf.extremo.t) === 10 && mf.nivel === 50 && mf.fecho === 49 && mf.abriu === null, JSON.stringify(mf && { ...mf, extremo: mf.extremo.preco }));
 }
 
 console.log("\no topo e o topo falso");
@@ -83,6 +87,12 @@ console.log("\no topo e o topo falso");
   const tipos = r.marcas.map((m) => `${m.tipo}@${dia(m.t)}`).join(" ");
   confere("compra, venda no −20%; o topo falso do último dia fica pendente", tipos === "compra@13 venda@34" && r.estado.pendente?.tipo === "topo falso", `${tipos} + ${r.estado.pendente?.tipo}`);
   confere("e a busca já é a do topo de novo", r.estado.procurando === "topo", `${r.estado.procurando}`);
+  const mv = r.marcas[1]?.motivo;
+  confere("motivo da venda: máxima 200 (dia 31), fechou 160 ≤ 160, busca aberta no 30", mv?.regra === "queda" && mv.extremo.preco === 200 && dia(mv.extremo.t) === 31 && mv.nivel === 160 && mv.fecho === 160 && dia(mv.abriu ?? 0) === 30, JSON.stringify(mv && { ...mv, extremo: mv.extremo.preco }));
+  const l33 = r.dias?.find((x) => dia(x.t) === 33);
+  confere("no dia 33 a linha guarda a busca do topo, a máxima e o nível", l33?.procura === "topo" && l33.ref === 200 && l33.nivel === 160, `${l33?.procura} ${l33?.ref} ${l33?.nivel}`);
+  const vf = simularAdaptativo(serie([...f, 215]), R, SEM).marcas.find((m) => m.tipo === "topo falso")?.motivo;
+  confere("motivo do topo falso: fechou a 210 acima do topo de 200", vf?.regra === "topo falso" && vf.extremo.preco === 200 && vf.nivel === 200 && vf.fecho === 210, JSON.stringify(vf && { ...vf, extremo: vf.extremo.preco }));
   // A vendida que esse topo falso fecha: aberta na abertura de 34, fechada na abertura de 36.
   const v = simularComVendida(serie([...f, 215]), R, { ...REGRAS_VENDIDA, custoLado: 0 }, () => 0, SEM);
   const pv = v.pernas[0];
@@ -228,8 +238,15 @@ console.log("\na compra parada, dentro da vela");
   const c = r.marcas[0];
   confere("executa na vela que alcança o nível (dia 12, a 82,8)", c !== undefined && dia(c.t) === 12 && Math.abs(c.preco - 82.8) < 1e-9 && c.parada === true, c ? `dia ${dia(c.t)} a ${c.preco}` : "nenhuma");
   confere("armada no fechamento da véspera (11)", c !== undefined && dia(c.decidida) === 11, c ? `dia ${dia(c.decidida)}` : "—");
+  const mc = c?.motivo;
+  confere("motivo: mínima 69 (dia 10) × 1,2 = 82,8, sem fechamento, busca aberta no 10", mc?.regra === "subida" && mc.extremo.preco === 69 && dia(mc.extremo.t) === 10 && Math.abs(mc.nivel - 82.8) < 1e-9 && mc.fecho === null && dia(mc.abriu ?? 0) === 10, JSON.stringify(mc && { ...mc, extremo: mc.extremo.preco }));
+  const linhas = r.dias ?? [];
+  const l10 = linhas.find((x) => dia(x.t) === 10);
+  const l12 = linhas.find((x) => dia(x.t) === 12);
+  confere("na linha: no 1º dia da busca não há nível; no dia 12, o de 82,8", l10?.ref === 69 && l10.nivel === null && l12?.ref === 69 && Math.abs((l12.nivel ?? 0) - 82.8) < 1e-9, `${l10?.nivel} / ${l12?.nivel}`);
   const fech = simularAdaptativo([...base, v(12, 76, 85, 75, 84), v(13, 84, 90, 84, 90)], R, SEM).marcas[0];
   confere("no fechamento a mesma regra pagava a abertura do dia 13 (84)", fech !== undefined && dia(fech.t) === 13 && fech.preco === 84, fech ? `dia ${dia(fech.t)} a ${fech.preco}` : "nenhuma");
+  confere("e o motivo dela é o fechamento de 84 acima de 82,8", fech?.motivo?.fecho === 84 && Math.abs((fech.motivo.nivel ?? 0) - 82.8) < 1e-9, `${fech?.motivo?.fecho} ≥ ${fech?.motivo?.nivel}`);
   const salto = simularAdaptativo([...base, v(12, 90, 95, 89, 94)], RV, SEM).marcas[0];
   confere("a vela que já abre acima executa na abertura (90)", salto?.preco === 90, String(salto?.preco));
   // Mínima nova E repique no mesmo dia: a ordem estava em 82,8 e executa lá; o fundo é o de ontem.

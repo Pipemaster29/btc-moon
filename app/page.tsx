@@ -8,6 +8,7 @@ import type { MarcaCiclo } from "@/components/PriceChart";
 import type { PontoCiclo } from "@/components/CurvaCiclo";
 import { getBitcoinAnalysis } from "@/lib/bitcoin";
 import { getCandles } from "@/lib/bitstamp";
+import { montarGraficoCiclo } from "@/lib/graficoCiclo";
 import { agendaDaPublicada, diasDasVelas, quedaMaxima, simularCalendario, simularComVendida, simularExposicao, simularSegurar, simularZona, ZONAS_DO_FUNDO } from "@/lib/cicloBtc";
 import EstudoMoedaPanel, { type EstudoMoeda } from "@/components/EstudoMoedaPanel";
 import VixPanel, { type MedicaoVix } from "@/components/VixPanel";
@@ -142,6 +143,8 @@ async function getCiclo() {
     const calendario = simularCalendario(dias);
     const segurar = simularSegurar(dias);
     const operacoes = new Set([...adaptativo.marcas, ...calendario.marcas].map((m) => m.t));
+    // A zona dos 364 dias, cada regra uma vez: o "agora" vai para o painel, as entradas para o gráfico.
+    const zonas = medo ? ZONAS_DO_FUNDO.map((z) => ({ nome: z.nome, r: simularZona(dias, vendida, (t) => medo[new Date(t * 1000).toISOString().slice(0, 10)], z.zona) })) : null;
     const marcas: MarcaCiclo[] = [
       ...adaptativo.marcas.map((m) => ({ t: m.t, tipo: m.tipo })),
       ...calendario.marcas.map((m) => ({ t: m.t, tipo: m.tipo === "compra" ? ("cal-compra" as const) : ("cal-venda" as const) })),
@@ -167,14 +170,16 @@ async function getCiclo() {
         { nome: "comprar e segurar", cor: "seg" as const, pontos: semanal(segurar, operacoes) },
       ],
       precoAgora: dias.at(-1)!.fecho,
+      // Os gráficos das operações: o mapa desde 2013 e o zoom de cada uma, com o motivo que o motor gravou.
+      grafico: montarGraficoCiclo(dias, vendida, zonas?.map((z) => z.r.entradas) ?? []),
       // A zona dos 364 dias: o que cada gatilho fez neste fundo e o que fica no livro para a vela de hoje.
-      zona: medo
+      zona: medo && zonas
         ? {
             medoHoje: (() => {
               const hoje = Object.keys(medo).sort().at(-1)!;
               return { dia: hoje, valor: medo[hoje] };
             })(),
-            linhas: ZONAS_DO_FUNDO.map((z) => ({ nome: z.nome, agora: simularZona(dias, vendida, (t) => medo[new Date(t * 1000).toISOString().slice(0, 10)], z.zona).agora })),
+            linhas: zonas.map((z) => ({ nome: z.nome, agora: z.r.agora })),
           }
         : null,
     };
@@ -260,6 +265,7 @@ export default async function Home() {
               ordens={ciclo.ordens}
               ultimoDia={ciclo.ultimoDia}
               zona={ciclo.zona}
+              grafico={ciclo.grafico}
             />
           )}
 

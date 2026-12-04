@@ -4,6 +4,8 @@
  * página diz por quê antes de qualquer número grande.
  */
 import CurvaCiclo, { type SerieCiclo } from "./CurvaCiclo";
+import GraficoCiclo from "./GraficoCiclo";
+import type { GraficoCiclo as DadosDoGrafico } from "@/lib/graficoCiclo";
 import type { EntradaZona, Extremo, GatilhoZona, Marca, Ordem, PernaVendida, RegrasZona, Resultado, ZonaAgora } from "@/lib/cicloBtc";
 
 export interface LinhaVendida {
@@ -106,7 +108,10 @@ export default function CicloPanel({
   ordens,
   ultimoDia,
   zona,
+  grafico,
 }: {
+  /** O mapa das operações e o zoom de cada uma (`montarGraficoCiclo`). */
+  grafico?: DadosDoGrafico | null;
   /** A zona dos 364 dias ao vivo (nulo sem o índice de medo). */
   zona?: ZonaAoVivo | null;
   /** O último candle diário FECHADO que a regra leu (segundos). */
@@ -229,6 +234,8 @@ export default function CicloPanel({
             : ""}
         </p>
       </div>
+
+      {grafico && <GraficoCiclo g={grafico} />}
 
       {/* A carteira. */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
