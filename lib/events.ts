@@ -62,6 +62,12 @@ export const MARKET_EVENTS: MarketEvent[] = [
   { date: "2025-03-06", label: "EUA criam a Reserva Estratégica de Bitcoin", kind: "regulation", short: "Reserva EUA" },
   { date: "2025-07-18", label: "GENIUS Act sancionado", kind: "regulation", short: "GENIUS Act" },
   { date: "2025-10-06", label: "Máxima histórica (~US$ 126 mil)", kind: "milestone", short: "Topo 2025" },
+  { date: "2025-10-10", label: "Tarifa de 100% sobre a China e liquidação recorde de US$ 19 bilhões", kind: "crash", short: "10/10" },
+  { date: "2026-02-05", label: "Queda de 14% num dia, a US$ 60 mil, com US$ 2,6 bilhões liquidados", kind: "crash", short: "Fev/2026" },
+  { date: "2026-02-28", label: "EUA e Israel atacam o Irã; BTC a US$ 63 mil em horas", kind: "crash", short: "Irã" },
+  { date: "2026-10-29", label: "Hack da Binance (US$ 6,3 bilhões), o maior da história", kind: "crash", short: "Binance" },
+  { date: "2026-11-03", label: "Democratas levam o Congresso nas eleições de meio de mandato", kind: "regulation", short: "Midterms" },
+  { date: "2026-12-03", label: "Alerta da NSA sobre IA e criptografia; BTC cai 14% no dia", kind: "crash", short: "NSA/IA" },
 ];
 
 /** Segundos desde a época para o evento, à meia-noite UTC. */

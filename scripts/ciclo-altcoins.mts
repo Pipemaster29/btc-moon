@@ -21,7 +21,7 @@
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { getCandles } from "../lib/bitstamp";
-import { diasDasVelas, financiamentoDiario, quedaMaxima, simularComVendida, simularExposicao, type DiaBtc } from "../lib/cicloBtc";
+import { agendaParaOutraMoeda, diasDasVelas, financiamentoDiario, quedaMaxima, simularComVendida, simularExposicao, type DiaBtc } from "../lib/cicloBtc";
 
 const MOEDAS = [
   "ETH", "BNB", "LTC", "XRP", "ADA", "TRX", "XLM", "LINK", "ETC", "NEO", "IOTA", "DASH", "ZEC", "QTUM", "BAT", "ICX", "ZRX", "ONT", "VET",
@@ -36,7 +36,8 @@ async function velas(moeda: string): Promise<DiaBtc[] | null> {
   const hoje = Math.floor(Date.now() / 1000 / DIA) * DIA;
   if (existsSync(arq)) {
     const c = JSON.parse(readFileSync(arq, "utf8")) as DiaBtc[];
-    if (c.at(-1)!.t >= hoje - DIA) return c;
+    // Cache de antes de 03/12 não tem a abertura, onde a ordem sai: baixa de novo.
+    if (c.at(-1)!.t >= hoje - DIA && c[0].abre !== undefined) return c;
   }
   const saida: DiaBtc[] = [];
   let inicio = Date.UTC(2017, 7, 1);
@@ -44,7 +45,8 @@ async function velas(moeda: string): Promise<DiaBtc[] | null> {
     const res = await fetch(`https://www.binance.com/api/v3/klines?symbol=${moeda}USDT&interval=1d&limit=1000&startTime=${inicio}`);
     if (!res.ok) return saida.length ? saida : null;
     const lote = (await res.json()) as [number, string, string, string, string][];
-    for (const k of lote) saida.push({ t: k[0] / 1000, alta: Number(k[2]), baixa: Number(k[3]), fecho: Number(k[4]) });
+    // Só vela fechada decide: a de hoje, aberta, fica fora (como em `diasDasVelas`).
+    for (const k of lote) if (k[0] / 1000 + DIA <= Date.now() / 1000) saida.push({ t: k[0] / 1000, abre: Number(k[1]), alta: Number(k[2]), baixa: Number(k[3]), fecho: Number(k[4]) });
     if (lote.length < 1000) break;
     inicio = lote.at(-1)![0] + 1;
   }
@@ -71,17 +73,10 @@ const taxa = financiamentoDiario(
   fin.dias.map(([t, r]) => ({ t: t * 1000, r })),
   fin.antes,
 );
-// A exposição publicada do BTC, dia a dia: +1 comprado, −1 vendido, 0 caixa.
+// A exposição publicada do BTC: +1 comprado, −1 vendido, 0 caixa. A compra
+// parada do BTC (dentro da vela) sai na moeda na abertura seguinte.
 const pub = simularComVendida(btc, undefined, undefined, taxa);
-const exposicao: { t: number; alvo: number }[] = [];
-let anterior = NaN;
-const abertas = new Set<number>();
-for (const p of pub.pernas) for (let t = p.de; t < (p.ate ?? Infinity) && t <= btc.at(-1)!.t; t += DIA) abertas.add(t);
-for (const l of pub.base.dias ?? []) {
-  const alvo = l.comprado ? 1 : abertas.has(l.t) ? -1 : 0;
-  if (alvo !== anterior) exposicao.push({ t: l.t, alvo });
-  anterior = alvo;
-}
+const exposicao = agendaParaOutraMoeda(pub);
 
 const data = (t: number) => new Date(t * 1000).toISOString().slice(0, 10);
 const linhas: {
@@ -120,13 +115,17 @@ for (const moeda of MOEDAS) {
     const min = Math.min(...v.filter((d) => Math.abs(d.t - fundo.t) <= RAIO * DIA).map((d) => d.baixa));
     return min / max - 1;
   });
-  const est = simularExposicao(v, exposicao, taxa, 0.001, v[0].t);
-  const seg = simularExposicao(v, [{ t: v[0].t, alvo: 1 }], () => 0, 0.001, v[0].t);
+  // O dia da listagem não é negociável: a abertura dele é o preço do leilão (a
+  // XRP abriu a US$ 0,50 e foi a US$ 1,50 no mesmo dia), e uma vendida aberta
+  // ali era liquidada pela máxima. A carteira começa na abertura do dia seguinte.
+  const inicio = v[1].t;
+  const est = simularExposicao(v, exposicao, taxa, 0.001, inicio);
+  const seg = simularExposicao(v, [{ t: inicio, alvo: 1 }], () => 0, 0.001, inicio);
   // A mesma data, sem a vendida: a parte que não liquida.
-  const comprada = simularExposicao(v, exposicao.map((x) => ({ t: x.t, alvo: Math.max(0, x.alvo) })), taxa, 0.001, v[0].t);
+  const comprada = simularExposicao(v, exposicao.map((x) => ({ t: x.t, alvo: Math.max(0, x.alvo) })), taxa, 0.001, inicio);
   linhas.push({
     moeda,
-    desde: v[0].t,
+    desde: inicio,
     distancias,
     quedas,
     estrategia: est.final / 10_000,

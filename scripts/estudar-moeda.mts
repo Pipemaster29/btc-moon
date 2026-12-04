@@ -12,7 +12,7 @@
  */
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { getCandles } from "../lib/bitstamp";
-import { agendaDaPublicada, diasDasVelas, financiamentoDiario, quedaMaxima, simularComVendida, simularExposicao } from "../lib/cicloBtc";
+import { agendaParaOutraMoeda, diasDasVelas, financiamentoDiario, quedaMaxima, simularComVendida, simularExposicao } from "../lib/cicloBtc";
 import { estudarPancadas, porMes, resumoDosEventos, testarPancada, type DiaMoeda } from "../lib/pancadas";
 
 const MOEDA = (process.argv[2] ?? "HBAR").toUpperCase();
@@ -90,10 +90,13 @@ console.log(`\ndepois do fundo de 2022 (${data(fundo.t)} a ${fundo.baixa}): a pr
 const fin = JSON.parse(readFileSync("data/btc-financiamento-diario.json", "utf8")) as { antes: number; dias: [number, number][] };
 const taxa = financiamentoDiario(fin.dias.map(([t, r]) => ({ t: t * 1000, r })), fin.antes);
 const pub = simularComVendida(btc, undefined, undefined, taxa);
-const aVista = simularExposicao(v, agendaDaPublicada(pub, true), () => 0, 0.001, v[0].t);
-const comVendida = simularExposicao(v, agendaDaPublicada(pub), taxa, 0.001, v[0].t);
-const segurar = simularExposicao(v, [{ t: v[0].t, alvo: 1 }], () => 0, 0.001, v[0].t);
-console.log(`\n${MOEDA} nas datas do BTC, US$ 10 mil em ${data(v[0].t)}: à vista ${(aVista.final / 1e4).toFixed(1)}x, com vendida ${(comVendida.final / 1e4).toFixed(1)}x, segurar ${(segurar.final / 1e4).toFixed(2)}x`);
+// O dia da listagem não é negociável (a abertura é o preço do leilão): a carteira começa no seguinte.
+const inicio = v[1].t;
+// A compra parada do BTC (dentro da vela) sai na moeda na abertura seguinte.
+const aVista = simularExposicao(v, agendaParaOutraMoeda(pub, true), () => 0, 0.001, inicio);
+const comVendida = simularExposicao(v, agendaParaOutraMoeda(pub), taxa, 0.001, inicio);
+const segurar = simularExposicao(v, [{ t: inicio, alvo: 1 }], () => 0, 0.001, inicio);
+console.log(`\n${MOEDA} nas datas do BTC, US$ 10 mil em ${data(inicio)}: à vista ${(aVista.final / 1e4).toFixed(1)}x, com vendida ${(comVendida.final / 1e4).toFixed(1)}x, segurar ${(segurar.final / 1e4).toFixed(2)}x`);
 for (const o of comVendida.operacoes) console.log(`  ${data(o.t)}  ${o.de} → ${o.alvo}  a ${o.preco}  patrimônio US$ ${Math.round(o.patrimonio)}`);
 
 let ath = v[0];

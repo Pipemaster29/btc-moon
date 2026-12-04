@@ -180,7 +180,7 @@ export default function EstudoMoedaPanel({ e, procurando, gatilho }: { e: Estudo
           {e.ordens.comVendida.liquidada ? " — liquidada" : ", sem liquidar"} (queda máxima {pct(e.ordens.comVendida.queda)}), contra{" "}
           {vezes(e.ordens.segurar.final / 10_000)} segurando. A vendida em altcoin é onde mora o risco: ela subiu de US$ 0,17 para US$ 0,20 entre
           22 e 30/10/2025 enquanto o BTC caía. {procurando === "fundo" && gatilho !== null
-            ? `Hoje a regra do BTC está esperando o fundo: compra quando o BTC fechar acima de US$ ${Math.round(gatilho).toLocaleString("pt-BR")}.`
+            ? `Hoje a regra do BTC está esperando o fundo: a compra fica parada no livro a US$ ${Math.round(gatilho).toLocaleString("pt-BR")} e executa quando o BTC chegar lá — na moeda, na abertura seguinte.`
             : ""}
         </p>
         <LivroDeOrdens titulo={`${m} à vista nas datas do BTC`} ordens={e.ordens.aVista.operacoes} unidade={m} casasPreco={4} agora={{ preco: e.preco, patrimonio: e.ordens.aVista.final }} />
