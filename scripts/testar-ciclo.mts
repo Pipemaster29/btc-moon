@@ -18,6 +18,8 @@
  * Rode com: npm run testar-ciclo
  */
 import { ajusteDoDia, ajustesDePotencia, cvddDiario, GENESE, multiploDeVolume, percentilDoPreco, precoDoPercentil } from "../lib/sinaisDoFundo";
+import { cicloAoVivo, comNegocio, diasDasHoras, fundirVelas, juntarDias, type VelaHora, type VelaViva } from "../lib/velaDeHoje";
+import { montarGraficoCiclo, type GraficoCiclo } from "../lib/graficoCiclo";
 import { agendaDaPublicada, agendaParaOutraMoeda, simularZona, type FontesZona, type RegrasZona, diasDasVelas, agendaDasDatas, simularExposicao, REGRAS_CICLO, REGRAS_VENDIDA, emaDiaria, financiamentoDiario, simularComVendida, quedaMaxima, simularAdaptativo, simularCalendario, simularMedia, type DiaBtc, type RegrasCiclo } from "../lib/cicloBtc";
 
 let falhas = 0;
@@ -426,6 +428,88 @@ console.log("\nlixo e queda");
   const r = simularAdaptativo(s, R, SEM);
   confere("fechamento NaN ou zero não entra na curva", r.curva.length === 3, String(r.curva.length));
   confere("queda máxima de pico a vale", Math.abs(quedaMaxima([{ patrimonio: 10 }, { patrimonio: 20 }, { patrimonio: 5 }, { patrimonio: 30 }]) + 0.75) < 1e-12, "−75%");
+}
+
+console.log("\nao vivo: a vela de hoje sai das horas");
+{
+  const ontem = T0 + 30 * DIA;
+  const hora = (k: number, p: number): VelaHora => ({ time: ontem + k * 3600, open: p, high: p + 1, low: p - 1, close: p + 0.5, volume: 1 });
+  const horas = Array.from({ length: 29 }, (_, k) => hora(k, 100 + k)); // as 24 de ontem e 5 de hoje
+  const agora = ontem + DIA + 5 * 3600 + 120;
+  const h = diasDasHoras(horas, agora);
+  const o = h.fechados[0];
+  confere("ontem é a soma das 24 horas", h.fechados.length === 1 && o.abre === 100 && o.alta === 124 && o.baixa === 99 && o.fecho === 123.5 && o.volume === 24, JSON.stringify(o && [o.abre, o.alta, o.baixa, o.fecho, o.volume]));
+  confere("hoje vai até o fim da última hora lida", h.hoje?.t === ontem + DIA && h.hoje.abre === 124 && h.hoje.ate === ontem + DIA + 5 * 3600, `${h.hoje && dia(h.hoje.t)} até +${h.hoje && h.hoje.ate - h.hoje.t}s`);
+  const semUma = diasDasHoras(horas.filter((x) => x.time !== ontem + 7 * 3600), agora);
+  confere("dia com uma hora faltando não sai (a mínima seria de parte do dia)", semUma.fechados.length === 0 && semUma.hoje !== null, `${semUma.fechados.length} fechado(s)`);
+  const semMeiaNoite = diasDasHoras(horas.filter((x) => x.time !== ontem + DIA), agora);
+  confere("hoje sem a hora das 00h não sai (a abertura seria outra)", semMeiaNoite.hoje === null, String(semMeiaNoite.hoje));
+  const lixo = diasDasHoras(horas.map((x, k) => (k === 3 ? { ...x, low: NaN } : x)), agora);
+  confere("hora com preço que não é número derruba o dia, não vira zero", lixo.fechados.length === 0, `${lixo.fechados.length}`);
+
+  // O cache da série diária foi lido ONTEM: a última vela dele é ontem ainda aberto. As horas mandam.
+  const serieCache: DiaBtc[] = [{ t: ontem - 2 * DIA, alta: 1, baixa: 1, fecho: 1 }, { t: ontem - DIA, alta: 2, baixa: 2, fecho: 2 }, { t: ontem, alta: 110, baixa: 105, fecho: 108 }];
+  const juntos = juntarDias(serieCache, h.fechados, agora);
+  confere("ontem lido pelas horas passa por cima do cache", juntos?.length === 3 && juntos[2].baixa === 99 && juntos[2].fecho === 123.5, JSON.stringify(juntos?.at(-1)));
+  confere("sem as horas de ontem, a vela do cache não vira dia fechado", juntarDias(serieCache, [], agora) === null, "");
+  // Lido ANTEONTEM: anteontem aberto no cache e só ontem nas horas — falta um dia inteiro.
+  confere("cache de dois dias atrás sem anteontem nas horas: nulo", juntarDias(serieCache.slice(0, 2), h.fechados, agora) === null, "");
+  const anteontem: DiaBtc = { t: ontem - DIA, alta: 3, baixa: 3, fecho: 3 };
+  const doisDias = juntarDias(serieCache.slice(0, 2), [anteontem, ...h.fechados], agora);
+  confere("com anteontem e ontem nas horas, fecha", doisDias?.length === 3 && doisDias[1].fecho === 3, JSON.stringify(doisDias?.map((d) => d.fecho)));
+
+  const v0 = h.hoje!;
+  const v1 = comNegocio(v0, 90, v0.ate + 10);
+  confere("negócio novo: mínima e fechamento", v1.baixa === 90 && v1.fecho === 90 && v1.ate === v0.ate + 10, `${v1.baixa} ${v1.fecho}`);
+  const v2 = comNegocio(v1, 200, v0.ate + 5);
+  confere("negócio atrasado mexe na máxima, não no fechamento", v2.alta === 200 && v2.fecho === 90, `${v2.alta} ${v2.fecho}`);
+  confere(
+    "negócio de outro dia ou sem preço fica fora",
+    comNegocio(v1, 1, v0.t + DIA) === v1 && comNegocio(v1, 1, v0.t - 1) === v1 && comNegocio(v1, NaN, v0.ate + 20) === v1 && comNegocio(v1, 0, v0.ate + 20) === v1,
+    "",
+  );
+  const f = fundirVelas({ ...v0, ate: v0.ate + 60, fecho: 130, alta: 131 }, v2);
+  confere("consulta e negócios juntos: a maior máxima, a menor mínima, o fechamento mais novo", f.alta === 200 && f.baixa === 90 && f.fecho === 130 && f.abre === 124, `${f.alta} ${f.baixa} ${f.fecho}`);
+}
+
+console.log("\nao vivo: o motor com a vela aberta");
+{
+  // A busca abre no dia 10; o fundo é 60 no dia 12, e a ordem de hoje (dia 13) é 72.
+  const fechados = serie([100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 80, 70, 60]);
+  const hojeT = T0 + 13 * DIA;
+  const vela = (alta: number, baixa: number, fecho: number): VelaViva => ({ t: hojeT, abre: 61, alta, baixa, fecho, ate: hojeT + 5 * 3600 });
+  const nada = () => 0;
+
+  const parada = cicloAoVivo(fechados, vela(65, 59, 60), nada, [], undefined, RV, SEM)!;
+  const l = parada.leitura;
+  confere("a ordem de hoje é a que o fechamento de ontem armou (60 × 1,2)", l.ordemDeHoje?.tipo === "compra" && Math.abs(l.ordemDeHoje.nivel - 72) < 1e-9, `${l.ordemDeHoje?.nivel}`);
+  confere("sem a máxima chegar lá, nada executou", l.executou === null, JSON.stringify(l.executou));
+  confere("a mínima nova anda o candidato (59, hoje)", l.candidatoOntem?.preco === 60 && l.candidatoAgora?.preco === 59 && l.candidatoAgora.t === hojeT, `${l.candidatoOntem?.preco} → ${l.candidatoAgora?.preco}`);
+  confere("e a ordem de amanhã, provisória, é 59 × 1,2", Math.abs((l.ordemDeAmanha ?? 0) - 70.8) < 1e-9, `${l.ordemDeAmanha}`);
+  confere("o gráfico sabe que o último dia está aberto", parada.grafico.agora.aoVivo?.t === hojeT, JSON.stringify(parada.grafico.agora.aoVivo));
+
+  const cruzou = cicloAoVivo(fechados, vela(75, 60.5, 74), nada, [], undefined, RV, SEM)!;
+  confere("a máxima passou de 72: comprou, no nível", cruzou.leitura.executou?.tipo === "compra" && cruzou.leitura.executou.preco === 72, JSON.stringify(cruzou.leitura.executou));
+  confere("e não sobra fundo nem ordem de compra para amanhã", cruzou.leitura.candidatoAgora === null && cruzou.leitura.ordemDeAmanha === null, `${JSON.stringify(cruzou.leitura.candidatoAgora)} ${cruzou.leitura.ordemDeAmanha}`);
+  // O que executou vale: a vela fechando lá embaixo depois não desfaz a compra.
+  const fechou = simularAdaptativo([...fechados, { t: hojeT, abre: 61, alta: 75, baixa: 55, fecho: 56 }], RV, SEM);
+  const m = fechou.marcas.find((x) => x.t === hojeT);
+  confere("a vela fechada mais tarde dá a mesma compra, no mesmo preço", m?.tipo === "compra" && m.preco === 72 && m.parada === true, JSON.stringify(m && [m.tipo, m.preco, m.parada]));
+
+  // Na compra pelo fechamento (sem a parada), o que depende do fechamento é só "se fechar agora".
+  const peloFecho = cicloAoVivo(fechados, vela(75, 60.5, 74), nada, [], undefined, R, SEM)!;
+  confere("pelo fechamento: nada executa dentro da vela", peloFecho.leitura.executou === null && peloFecho.leitura.ordemDeHoje === null, "");
+  confere("e o fechamento de agora (74 ≥ 72) decidiria a compra para amanhã", peloFecho.leitura.seFecharAgora?.tipo === "compra" && peloFecho.leitura.seFecharAgora.fecho === 74, JSON.stringify(peloFecho.leitura.seFecharAgora));
+  const abaixo = cicloAoVivo(fechados, vela(75, 60.5, 71), nada, [], undefined, R, SEM)!;
+  confere("fechando a 71, não decidiria nada", abaixo.leitura.seFecharAgora === null, JSON.stringify(abaixo.leitura.seFecharAgora));
+
+  confere("sem ontem na série, o ao vivo não lê", cicloAoVivo(fechados.slice(0, -1), vela(65, 59, 60), nada, [], undefined, RV, SEM) === null, "");
+  // A leitura de hoje é a do motor: os dias fechados, rodados como vela aberta, dão o mesmo gráfico.
+  const ult = fechados.at(-1)!;
+  const comoVivo = cicloAoVivo(fechados.slice(0, -1), { ...ult, ate: ult.t + DIA }, nada, [], undefined, RV, SEM)!;
+  const servidor = montarGraficoCiclo(fechados, simularComVendida(fechados, RV, undefined, nada, SEM), [], RV);
+  const sem = (g: GraficoCiclo) => JSON.stringify({ ...g, agora: { ...g.agora, aoVivo: null } });
+  confere("o mesmo motor: o gráfico ao vivo é o do servidor", sem(comoVivo.grafico) === sem(servidor), `${sem(servidor).length} caracteres`);
 }
 
 console.log(falhas ? `\n${falhas} caso(s) falharam` : "\ntodos os casos passaram");

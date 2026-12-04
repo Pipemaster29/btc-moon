@@ -166,7 +166,8 @@ export default function CicloPanel({
         <p className="text-[10px] tracking-widest uppercase text-black/45 dark:text-white/45">Agora — para conferir no fechamento diário (00h UTC, 21h de Brasília)</p>
         <p className="text-xs text-black/55 dark:text-white/55">
           A regra leu até o candle de <b>{data(ultimoFechado)}</b>, o último fechado. O de hoje ainda está aberto: o fechamento e a mínima dele só
-          contam às 00h UTC, mas a ordem que está no livro desde ontem vale dentro dele.
+          contam às 00h UTC, mas a ordem que está no livro desde ontem vale dentro dele. <b>Ao vivo</b>, negócio a negócio, no quadro “agora” do
+          gráfico logo abaixo: a mesma regra rodando sobre a vela de hoje.
         </p>
         {e.pendente && (
           <p className="rounded-md border border-black/15 dark:border-white/20 px-3 py-2">

@@ -9,6 +9,7 @@ import type { PontoCiclo } from "@/components/CurvaCiclo";
 import { getBitcoinAnalysis } from "@/lib/bitcoin";
 import { getCandles } from "@/lib/bitstamp";
 import { montarGraficoCiclo } from "@/lib/graficoCiclo";
+import { taxaDoArquivo } from "@/lib/velaDeHoje";
 import { agendaDaPublicada, type FontesZona, diasDasVelas, quedaMaxima, simularCalendario, simularComVendida, simularExposicao, simularSegurar, simularZona, ZONA_CVDD, ZONAS_DO_FUNDO } from "@/lib/cicloBtc";
 import EstudoMoedaPanel, { type EstudoMoeda } from "@/components/EstudoMoedaPanel";
 import VixPanel, { type MedicaoVix } from "@/components/VixPanel";
@@ -68,10 +69,8 @@ async function getMedicaoCiclo(): Promise<MedicaoCiclo | null> {
  */
 async function getFinanciamento(): Promise<(t: number) => number> {
   try {
-    const f = JSON.parse(await readFile(path.join(process.cwd(), "data", "btc-financiamento-diario.json"), "utf8")) as { antes: number; dias: [number, number][] };
-    const mapa = new Map(f.dias);
-    const inicio = (f.dias[0]?.[0] ?? Infinity) + 86_400;
-    return (t) => (t < inicio ? f.antes : mapa.get(Math.floor(t / 86_400) * 86_400) ?? 0);
+    // A mesma conta da busca do fundo ao vivo, que lê o arquivo por `/api/financiamento-btc`.
+    return taxaDoArquivo(JSON.parse(await readFile(path.join(process.cwd(), "data", "btc-financiamento-diario.json"), "utf8")));
   } catch {
     return () => 0;
   }
