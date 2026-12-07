@@ -1,0 +1,163 @@
+/**
+ * Os casos-limite do plano (`lib/planoCiclo.ts`), sem rede. Sai com erro se
+ * algum falha: é portão, como os outros `testar-*`.
+ */
+import * as A from "../lib/alavancado";
+import type { DiaConta, PassoRegime } from "../lib/alavancado";
+import * as P from "../lib/planoCiclo";
+
+let falhas = 0;
+function caso(nome: string, ok: boolean, detalhe = "") {
+  if (!ok) falhas++;
+  console.log(`${ok ? "ok   " : "FALHA"} ${nome}${detalhe ? `  (${detalhe})` : ""}`);
+}
+const perto = (a: number, b: number, tol = 1e-6) => Math.abs(a - b) <= tol * Math.max(1, Math.abs(b));
+const DIA = 86_400;
+const T0 = Date.UTC(2020, 0, 1) / 1000;
+
+/** Uma série dada pelos fechamentos: abre no fechamento de ontem, máxima e mínima a 0,5% das pontas. */
+function serie(fechos: number[], f = 0): DiaConta[] {
+  return fechos.map((p, i) => {
+    const a = i > 0 ? fechos[i - 1] : p;
+    return { t: T0 + i * DIA, abre: a, alta: Math.max(a, p) * 1.005, baixa: Math.min(a, p) * 0.995, fecha: p, baixaLiq: Math.min(a, p) * 0.995, altaLiq: Math.max(a, p) * 1.005, financiamento: f, fonte: "binance" as const };
+  });
+}
+/** O regime: comprado de `de` (na abertura) até `ate` (exclusive), com o passo de amanhã no fim. */
+function regime(n: number, de: number, ate = Infinity, parada?: { dia: number; nivel: number }): PassoRegime[] {
+  return Array.from({ length: n + 1 }, (_, i) => ({ alta: i >= de && i < ate, parada: parada && parada.dia === i ? parada.nivel : null }));
+}
+const semCusto: A.Custos = { ...A.CUSTOS, taxaMercado: 0, taxaLimitada: 0, escorregadaMercado: 0, escorregadaParada: 0, impacto: 0, toqueLimitada: 0 };
+const opc = { inicio: T0, custos: semCusto, capital: 10_000, aporte: 1_000 };
+
+console.log("\na compra do fundo");
+{
+  const s = serie(Array(20).fill(50_000));
+  const r = P.simularPlano(s, regime(20, 1), P.PLANO_DO_PEDIDO, opc);
+  const abre = r.operacoes[0];
+  caso("compra na abertura do dia em que o regime vira", abre?.tipo === "abre" && abre.t === T0 + DIA);
+  caso("60% do patrimônio a 3x: nocional de 1,8x", perto(abre.nocional, 18_000), abre.nocional.toFixed(2));
+  caso("a liquidação: (Q·entrada − caixa) ÷ (Q·(1 − 0,4%))", perto(abre.liquidacao, (18_000 - 10_000) / ((18_000 / 50_000) * 0.996)), abre.liquidacao.toFixed(2));
+  caso("os outros 40% ficam na reserva", perto(r.estado.reserva, 4_000), r.estado.reserva.toFixed(2));
+}
+{
+  // A compra parada do ciclo, dentro da vela: a máxima alcança o nível.
+  const fechos = [40_000, 40_000, 40_000, 44_000, 44_000];
+  const s = serie(fechos);
+  const r = P.simularPlano(s, regime(5, 4, Infinity, { dia: 3, nivel: 42_000 }), P.PLANO_DO_PEDIDO, opc);
+  const o = r.operacoes[0];
+  caso("a compra parada executa no nível, dentro da vela", o?.onde === "vela" && o.t === T0 + 3 * DIA && perto(o.preco, 42_000), o ? `${o.preco}` : "nada");
+  caso("e o regime de alta do dia seguinte não compra de novo", r.operacoes.filter((x) => x.tipo === "abre").length === 1);
+  const h = P.seComprarNaParada({ qtd: 0, entrada: 0, caixa: 10_000 }, P.PLANO_DO_PEDIDO, 42_000, semCusto);
+  caso("`seComprarNaParada` dá a mesma liquidação que o motor", h !== null && perto(h.liquidacao, o.liquidacao), h ? `${h.liquidacao.toFixed(2)} × ${o.liquidacao.toFixed(2)}` : "nulo");
+  caso("e a escada a partir do preço da compra", h !== null && perto(h.escada[0].preco, 42_000 * 0.9) && perto(h.escada[0].margem, 0.05 * h.reserva));
+}
+
+console.log("\na escada");
+{
+  // Compra a 50 mil, sobe a 60 mil (topo), cai a 54 mil (−10%) e a 51 mil (−15%).
+  const fechos = [50_000, 50_000, 55_000, 60_000, 57_000, 54_000, 53_000, 51_000, 51_000];
+  const s = serie(fechos);
+  const r = P.simularPlano(s, regime(fechos.length, 1), P.PLANO_DO_PEDIDO, opc);
+  const degraus = r.operacoes.filter((o) => o.motivo.startsWith("escada"));
+  caso("dois degraus, −10% e −15% do topo de 60 mil", degraus.length === 2 && perto(degraus[0].preco, 54_000) && perto(degraus[1].preco, 51_000), degraus.map((d) => d.preco).join(", "));
+  const reservaArmada = 4_000;
+  const margem0 = (degraus[0].qtd * degraus[0].preco) / 3;
+  caso("o primeiro põe 5% da reserva armada como margem, a 3x", perto(margem0, 0.05 * reservaArmada, 1e-3), margem0.toFixed(2));
+  const margem1 = (degraus[1].qtd * degraus[1].preco) / 3;
+  caso("o segundo, 10% (da reserva armada, não da que sobrou)", perto(margem1, 0.1 * reservaArmada, 1e-3), margem1.toFixed(2));
+}
+{
+  // No dia da compra a mínima já está 12% abaixo: a escada só vale da vela seguinte.
+  const s = serie([50_000, 50_000, 50_000]);
+  s[1] = { ...s[1], baixa: 44_000, baixaLiq: 44_000 };
+  const r = P.simularPlano(s, regime(3, 1), P.PLANO_DO_PEDIDO, opc);
+  caso("na vela da compra a escada não executa", !r.operacoes.some((o) => o.motivo.startsWith("escada")));
+}
+{
+  // Um topo novo rearma: −10% de 60 mil, volta a 61 mil, −10% de novo.
+  const fechos = [50_000, 50_000, 60_000, 54_000, 61_000, 54_900, 54_900];
+  const s = serie(fechos);
+  const r = P.simularPlano(s, regime(fechos.length, 1), P.PLANO_DO_PEDIDO, opc);
+  const degraus = r.operacoes.filter((o) => o.motivo.startsWith("escada"));
+  caso("o fechamento acima do topo rearma o degrau de −10%", degraus.length === 2 && perto(degraus[1].preco, 61_000 * 0.9), degraus.map((d) => d.preco).join(", "));
+}
+{
+  // O aporte do mês vai para a reserva, e não para a posição.
+  const fechos = Array.from({ length: 40 }, () => 50_000);
+  const s = serie(fechos);
+  const r = P.simularPlano(s, regime(fechos.length, 1), P.PLANO_DO_PEDIDO, opc);
+  caso("o aporte do dia 1º entra na reserva", perto(r.estado.reserva, 5_000), r.estado.reserva.toFixed(2));
+  caso("e a posição continua a da compra", r.operacoes.length === 1);
+}
+
+console.log("\na venda e a vendida");
+{
+  const fechos = [50_000, 50_000, 60_000, 60_000, 50_000, 40_000, 40_000];
+  const s = serie(fechos);
+  const r = P.simularPlano(s, regime(fechos.length, 1, 4), { ...P.PLANO_DO_PEDIDO, escada: [] }, opc);
+  const venda = r.operacoes.find((o) => o.t === T0 + 4 * DIA)!;
+  caso("o sinal de topo vende tudo na abertura e abre a vendida", venda?.onde === "abertura" && venda.qtd < 0 && r.estado.fase === "vendido");
+  caso("a vendida é 0,5x o patrimônio", perto(venda.nocional / venda.patrimonio, 0.5, 1e-3), (venda.nocional / venda.patrimonio).toFixed(4));
+  const semVenda = P.simularPlano(s, regime(fechos.length, 1, 4), { ...P.PLANO_DO_PEDIDO, escada: [], vende: false }, opc);
+  caso("sem venda, segura a comprada", semVenda.estado.fase === "comprado" && semVenda.operacoes.length === 1);
+  const dolar = P.simularPlano(s, regime(fechos.length, 1, 4), { ...P.PLANO_DO_PEDIDO, escada: [], vendida: 0 }, opc);
+  caso("vendida zero: fica em dólar", dolar.estado.fase === "fora" && dolar.estado.qtd === 0);
+}
+{
+  // Começando no urso, a vendida não abre: ela é do sinal de venda, não do começo.
+  const s = serie(Array(10).fill(50_000));
+  const r = P.simularPlano(s, regime(10, 99), P.PLANO_DO_PEDIDO, opc);
+  caso("começando no urso, fica em dólar até a compra", r.operacoes.length === 0 && r.estado.fase === "fora");
+}
+
+console.log("\na liquidação, a guarda e o corte");
+{
+  // Cai 4% ao dia: 3x com a escada inteira liquida.
+  const fechos = Array.from({ length: 40 }, (_, i) => (i < 2 ? 50_000 : 50_000 * 0.96 ** (i - 1)));
+  const s = serie(fechos);
+  const r = P.simularPlano(s, regime(fechos.length, 1), { ...P.PLANO_DO_PEDIDO, fracaoCompra: 1 }, opc);
+  const liq = r.operacoes.find((o) => o.tipo === "liquidada");
+  caso("100% a 3x numa queda de 70%: liquidada", r.liquidacoes === 1 && liq !== undefined);
+  caso("liquidada, a conta vai a zero", liq !== undefined && r.curva.find((c) => c.t === liq.t)!.patrimonio === 0);
+  const comCorte = P.simularPlano(s, regime(fechos.length, 1), { ...P.PLANO_DO_PEDIDO, fracaoCompra: 1, corte: 0.2 }, opc);
+  caso("com o corte a 20% da liquidação: não liquida", comCorte.liquidacoes === 0 && comCorte.cortes > 0, `${comCorte.cortes} cortes`);
+  const c = comCorte.operacoes.find((o) => o.tipo === "corte")!;
+  caso("o corte devolve a liquidação a 50% do preço", c.liquidacao <= 0.5 * c.preco * (1 + 1e-6), `${c.liquidacao.toFixed(0)} × ${c.preco.toFixed(0)}`);
+}
+{
+  // A guarda: com 50%, a compra encolhe até a liquidação ficar 50% abaixo.
+  const s = serie(Array(5).fill(50_000));
+  const r = P.simularPlano(s, regime(5, 1), { ...P.PLANO_DO_PEDIDO, fracaoCompra: 1, guarda: 0.5 }, opc);
+  const o = r.operacoes[0];
+  caso("guarda de 50%: a liquidação da compra fica a 50% do preço", perto(o.liquidacao, 25_000, 1e-4), o.liquidacao.toFixed(2));
+  caso("e o nocional encolhe de 3x para ~2x", o.nocional < 30_000 && o.nocional > 19_000, o.nocional.toFixed(0));
+}
+
+console.log("\ncausalidade");
+{
+  const fechos = Array.from({ length: 60 }, (_, i) => 50_000 * (1 + 0.2 * Math.sin(i / 5)));
+  const s = serie(fechos, 0.0003);
+  const reg = regime(60, 1, 40);
+  const r = P.simularPlano(s, reg, P.PLANO_DO_PEDIDO, opc);
+  const s2 = s.map((d, i) => (i >= 30 ? { ...d, alta: d.alta * 3, baixa: d.baixa / 3, fecha: d.fecha * 2, baixaLiq: d.baixaLiq / 3, altaLiq: d.altaLiq * 3 } : d));
+  const r2 = P.simularPlano(s2, reg, P.PLANO_DO_PEDIDO, opc);
+  const ate = T0 + 29 * DIA;
+  const iguais = r.curva.filter((c) => c.t <= ate).every((c, i) => c.patrimonio === r2.curva[i].patrimonio && c.liquidacao === r2.curva[i].liquidacao || (Number.isNaN(c.liquidacao) && Number.isNaN(r2.curva[i].liquidacao)));
+  caso("mexer nas velas a partir do dia 30 não muda nada antes dele", iguais);
+  caso("o financiamento é cobrado do comprado", r.pago.financiamento > 0, r.pago.financiamento.toFixed(2));
+}
+
+console.log("\nas ordens de amanhã");
+{
+  const fechos = [50_000, 50_000, 60_000, 60_000];
+  const s = serie(fechos);
+  const r = P.simularPlano(s, regime(fechos.length, 1), { ...P.PLANO_DO_PEDIDO, corte: 0.2 }, opc);
+  const escada = r.amanha.noLivro.filter((o) => o.tipo === "escada");
+  caso("os cinco degraus no livro, do topo de 60 mil", escada.length === 5 && perto(escada[0].preco, 54_000) && perto(escada[4].preco, 42_000), escada.map((o) => Math.round(o.preco)).join(", "));
+  caso("o corte e a liquidação no livro", r.amanha.noLivro.some((o) => o.tipo === "corte") && r.amanha.noLivro.some((o) => o.tipo === "liquidação"));
+  const urso = P.simularPlano(s, [...regime(fechos.length, 99).slice(0, fechos.length), { alta: false, parada: 70_000 }], P.PLANO_DO_PEDIDO, opc);
+  caso("no urso, a compra parada de amanhã no livro", urso.amanha.noLivro.some((o) => o.tipo === "compra parada" && o.preco === 70_000));
+}
+
+console.log(falhas ? `\n${falhas} FALHA(S)` : "\ntodos os casos passaram");
+if (falhas) process.exit(1);

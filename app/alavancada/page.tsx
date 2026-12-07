@@ -3,16 +3,18 @@ import path from "node:path";
 import { getCandles } from "@/lib/bitstamp";
 import { diasDasVelas } from "@/lib/cicloBtc";
 import type { LinhaPerpetuo, MedicaoAlavancada } from "@/lib/alavancado";
+import type { MedicaoPlano } from "@/lib/planoCiclo";
 import { juntarPerpetuo, lerPerpetuoBtc, type VelaDeHojePerp } from "@/lib/perpetuoBtc";
 import { montarTela } from "@/lib/alavancadoTela";
 import { Agora, Ataques, Escolhas, ODinheiro, Operacoes, PorInicio, RealESuposto, SeuTresX } from "@/components/AlavancadaPanel";
+import { PlanoAfirmacao, PlanoDinheiro, PlanoHoje, PlanoMedido, PlanoOperacoes } from "@/components/PlanoPanel";
 import { Cabeca, Pagina, Secao } from "@/components/Pagina";
 
 export const revalidate = 300;
 
 export const metadata = {
   title: "BTC Moon · Alavancada",
-  description: "US$ 10 mil e US$ 1 mil por mês no perpétuo do BTC, com um robô que só conhece o passado: o que ele faz hoje e o que teria feito desde 2017.",
+  description: "US$ 10 mil e US$ 1 mil por mês no perpétuo do BTC: um robô que só conhece o passado e o plano de 60% a 3x no fundo — o que fazem hoje e o que teriam feito.",
 };
 
 /**
@@ -29,10 +31,12 @@ async function montar() {
   const DIA = 86_400;
   const ler = async <T,>(arquivo: string): Promise<T> => JSON.parse(await readFile(path.join(process.cwd(), "data", arquivo), "utf8")) as T;
   try {
-    const [medicao, arquivo, velas] = await Promise.all([
+    const [medicao, arquivo, velas, medicaoPlano] = await Promise.all([
       ler<MedicaoAlavancada>("alavancado-medicao.json"),
       ler<{ dias: LinhaPerpetuo[] }>("btc-perpetuo-diario.json"),
       getCandles("1d"),
+      // A medição do plano é à parte: sem ela, a página mostra o plano refeito e esconde só as tabelas medidas.
+      ler<MedicaoPlano>("plano-medicao.json").catch(() => null),
     ]);
     let perpetuo = arquivo.dias;
     let hoje: VelaDeHojePerp | null = null;
@@ -45,7 +49,7 @@ async function montar() {
     } catch {
       // A Binance não respondeu: a conta fica no arquivo, e a página diz até quando.
     }
-    return { medicao, tela: montarTela({ bitstamp: diasDasVelas(velas), perpetuo, hoje, diasAoVivo, medicao }) };
+    return { medicao, medicaoPlano, tela: montarTela({ bitstamp: diasDasVelas(velas), perpetuo, hoje, diasAoVivo, medicao }) };
   } catch {
     return null;
   }
@@ -61,7 +65,16 @@ export default async function Alavancada() {
           m
             ? [
                 { id: "hoje", rotulo: "Hoje" },
-                { id: "dinheiro", rotulo: "Desde 2017" },
+                { id: "plano", rotulo: "O seu plano" },
+                { id: "plano-dinheiro", rotulo: "O plano desde 2018" },
+                ...(m.medicaoPlano
+                  ? [
+                      { id: "plano-3x", rotulo: "O 3x de 19/12/2018" },
+                      { id: "plano-medido", rotulo: "O plano medido" },
+                    ]
+                  : []),
+                { id: "plano-ops", rotulo: "Operações do plano" },
+                { id: "dinheiro", rotulo: "O robô desde 2017" },
                 { id: "inicio", rotulo: "Outros inícios" },
                 { id: "dca3x", rotulo: "O DCA 3x" },
                 { id: "escolhas", rotulo: "As regras de cada ano" },
@@ -73,15 +86,34 @@ export default async function Alavancada() {
         }
       >
         <p className="text-black/60 dark:text-white/60 max-w-3xl">
-          US$ 10 mil em 01/01/2017 e US$ 1 mil todo mês, no perpétuo do BTC. Um robô que não conhece o futuro escolhe, a cada 1º de janeiro, as regras que
-          melhor funcionaram até a véspera — alavancagem de 1x a 3x, comprar na queda ou a mercado, cortar o risco, o ciclo dos 1.064 / 364 dias como regime —
-          e opera vela a vela, com a liquidação da Binance na conta.
+          US$ 10 mil e US$ 1 mil todo mês, no perpétuo do BTC, com a liquidação da Binance na conta e vela a vela. Duas contas: um robô que não conhece o futuro
+          e escolhe, a cada 1º de janeiro, as regras que melhor funcionaram até a véspera — alavancagem de 1x a 3x, comprar na queda ou a mercado, cortar o
+          risco, o ciclo dos 1.064 / 364 dias como regime —; e o seu plano: 60% a 3x na compra do fundo, a escada na queda com a reserva, vendido no topo.
         </p>
       </Cabeca>
       {m ? (
         <>
           <Secao id="hoje">
             <Agora tela={m.tela} />
+          </Secao>
+          <Secao id="plano">
+            <PlanoHoje tela={m.tela} />
+          </Secao>
+          <Secao id="plano-dinheiro">
+            <PlanoDinheiro tela={m.tela} />
+          </Secao>
+          {m.medicaoPlano && (
+            <>
+              <Secao id="plano-3x">
+                <PlanoAfirmacao medicao={m.medicaoPlano} />
+              </Secao>
+              <Secao id="plano-medido">
+                <PlanoMedido medicao={m.medicaoPlano} />
+              </Secao>
+            </>
+          )}
+          <Secao id="plano-ops">
+            <PlanoOperacoes tela={m.tela} />
           </Secao>
           <Secao id="dinheiro">
             <ODinheiro tela={m.tela} medicao={m.medicao} />
