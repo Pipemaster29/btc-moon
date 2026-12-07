@@ -130,7 +130,38 @@ export interface EstrategiaTela {
   contas: ContaPlanoTela[];
   /** Quem começar hoje com US$ 10 mil: a comprada que a compra parada abriria. */
   comecarHoje: ReturnType<typeof P.seComprarNaParada>;
+  /** A carteira que começou do zero no dia do pedido (`INICIO_DO_ZERO`), andando dia a dia. */
+  doZero: CarteiraDoZeroTela;
 }
+
+/** Uma conta da carteira do zero: os dias fechados, o estado de agora e a compra que a ordem abriria. */
+export interface ContaDoZero {
+  id: string;
+  nome: string;
+  /** O patrimônio de cada dia FECHADO desde o início, com o que entrou até ali. */
+  pontos: { t: number; v: number; aportado: number }[];
+  /** O estado com a vela de hoje até a montagem (ou o do último fechamento): o patrimônio é `caixa + qtd × (preço − entrada)`. */
+  agora: { t: number; qtd: number; entrada: number; caixa: number; fase: P.FasePlano; liquidacao: number } | null;
+  /** Se a compra parada de hoje executar: a comprada que abre (o patrimônio na hora da compra). */
+  seComprar: { qtd: number; preco: number; patrimonio: number; liquidacao: number } | null;
+  aportado: number;
+  operacoes: A.Operacao[];
+}
+
+export interface CarteiraDoZeroTela {
+  inicio: number;
+  /** A compra parada que vale hoje; nulo se o ciclo não procura fundo. */
+  nivel: number | null;
+  contas: ContaDoZero[];
+}
+
+/**
+ * O começo da carteira do zero: a abertura de 07/12/2026, o dia do pedido
+ * ("crie um gráfico ao vivo com uma carteira começando do 0 para essa
+ * estratégia"). Fixo: a carteira só anda para frente, um dia fechado de cada
+ * vez, e nada nela foi visto antes de acontecer.
+ */
+export const INICIO_DO_ZERO = Date.UTC(2026, 11, 7) / 1000;
 
 export interface TelaAlavancada {
   /** O último dia FECHADO das velas da conta. */
@@ -373,8 +404,41 @@ function montarPlano(serie: A.DiaConta[], comHoje: A.DiaConta[] | null, hoje: Ve
         const par = estrategiaParada(serie, regimeAprendido);
         return par === null ? null : P.seComprarNaParada({ qtd: 0, entrada: 0, caixa: A.CAPITAL_3X }, P.ESTRATEGIA_2026[0].regras, par);
       })(),
+      doZero: carteiraDoZero(serie, comHoje, regimeAprendido),
     },
   };
+}
+
+/**
+ * A carteira do zero: as contas de `P.ESTRATEGIA_2026` desde `INICIO_DO_ZERO`,
+ * no mesmo motor. Os dias fechados vêm da série; o estado de agora, da mesma
+ * conta com a vela de hoje no fim (o regime ganha o passo de hoje, como em
+ * `contaNaTela`). Antes do primeiro dia, a conta não existe.
+ */
+function carteiraDoZero(serie: A.DiaConta[], comHoje: A.DiaConta[] | null, regime: A.PassoRegime[]): CarteiraDoZeroTela {
+  const nivel = estrategiaParada(serie, regime);
+  const contas = P.ESTRATEGIA_2026.map((c): ContaDoZero => {
+    const r = P.simularPlano(serie, regime, c.regras, { inicio: INICIO_DO_ZERO });
+    const prov = comHoje ? P.simularPlano(comHoje, [...regime.slice(0, serie.length + 1), regime[serie.length]], c.regras, { inicio: INICIO_DO_ZERO }) : null;
+    let aportado = 0;
+    const pontos = r.curva.map((p) => ({ t: p.t, v: p.patrimonio, aportado: (aportado += p.aporte) }));
+    const fonte = prov && prov.curva.length ? prov : r.curva.length ? r : null;
+    const e = fonte?.estado ?? null;
+    const t = fonte?.curva.at(-1)?.t ?? NaN;
+    const agora = e ? { t, qtd: e.qtd, entrada: e.entrada, caixa: e.caixa, fase: e.fase, liquidacao: e.liquidacao } : null;
+    // A compra de hoje só falta se a conta está fora da comprada e a ordem vale hoje.
+    const h = agora && agora.qtd <= 0 && nivel !== null ? P.seComprarNaParada(e!, c.regras, nivel) : null;
+    return {
+      id: c.id,
+      nome: c.nome,
+      pontos,
+      agora,
+      seComprar: h ? { qtd: h.qtd, preco: h.preco, patrimonio: h.patrimonio, liquidacao: h.liquidacao } : null,
+      aportado: fonte?.aportado ?? 0,
+      operacoes: fonte?.operacoes ?? [],
+    };
+  });
+  return { inicio: INICIO_DO_ZERO, nivel, contas };
 }
 
 /** O nível da compra parada que o regime pede para amanhã, se pedir. */

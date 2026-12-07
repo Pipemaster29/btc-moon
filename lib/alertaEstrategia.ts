@@ -44,3 +44,31 @@ export function lerAlerta(nivel: number | null, vela: { alta: number; ultimo: nu
 
 /** A ordem dos estados, para avisar só quando o alerta SOBE no mesmo dia. */
 export const GRAU: Record<EstadoAlerta, number> = { "sem ordem": 0, longe: 0, perto: 1, executou: 2 };
+
+/**
+ * O patrimônio AO VIVO de uma conta da carteira do zero, pelo último negócio do
+ * perpétuo: `caixa + qtd × (preço − entrada)`, a mesma conta do motor. Se a
+ * conta está fora da comprada e a máxima de hoje passou da compra parada, a
+ * conta já é a da compra (`seComprar`, montada no servidor ao nível com a
+ * escorregada). O financiamento de dentro do dia não entra: ele é cobrado no
+ * fechamento, e a montagem seguinte da página o traz.
+ */
+export function patrimonioAoVivo(
+  conta: {
+    agora: { qtd: number; entrada: number; caixa: number } | null;
+    seComprar: { qtd: number; preco: number; patrimonio: number } | null;
+  },
+  nivel: number | null,
+  vela: { alta: number; ultimo: number } | null,
+): { v: number; comprou: boolean } | null {
+  const a = conta.agora;
+  if (!a) return null;
+  const precoOk = vela !== null && Number.isFinite(vela.ultimo) && vela.ultimo > 0;
+  const sc = conta.seComprar;
+  if (a.qtd <= 0 && sc && nivel !== null && precoOk && Number.isFinite(vela.alta) && vela.alta >= nivel) {
+    return { v: sc.patrimonio + sc.qtd * (vela.ultimo - sc.preco), comprou: true };
+  }
+  if (a.qtd === 0) return { v: a.caixa, comprou: false };
+  if (!precoOk) return null;
+  return { v: a.caixa + a.qtd * (vela.ultimo - a.entrada), comprou: false };
+}
