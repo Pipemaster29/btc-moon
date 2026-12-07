@@ -63,12 +63,16 @@ export default function PrecoLiquidacao({
   robo,
   ingenuo,
   liquidacoes,
+  rotulos,
 }: {
   preco: PontoP[];
   robo: PontoP[];
   ingenuo: PontoP[];
   liquidacoes: { t: number; preco: number }[];
+  /** Os nomes das duas linhas (o azul e o vermelho); o padrão é o do robô e do DCA 3x. */
+  rotulos?: { azul: string; vermelho: string; desde: string };
 }) {
+  const nomes = rotulos ?? { azul: "o robô", vermelho: "o DCA 3x", desde: "2017" };
   const svgRef = useRef<SVGSVGElement>(null);
   const caixaRef = useRef<HTMLDivElement>(null);
   const [alvo, setAlvo] = useState<number | null>(null);
@@ -97,10 +101,12 @@ export default function PrecoLiquidacao({
     }
   const largura = W - G.esq - G.dir;
   const altura = H - G.topo - G.base;
-  const lo = Math.floor(Math.log10(y0 > 0 ? y0 : 1));
-  const hi = Math.ceil(Math.log10(y1 > 0 ? y1 : 10));
-  const px = useCallback((t: number) => G.esq + (t1 > t0 ? ((t - t0) / (t1 - t0)) * largura : 0), [t0, t1, largura]);
-  const py = useCallback((v: number) => G.topo + ((hi - Math.log10(v)) / (hi - lo || 1)) * altura, [hi, lo, altura]);
+  // A escala vai do menor ao maior valor com folga de 5% de década, e não até a década cheia: com o BTC a US$ 126 mil, ir a US$ 1 mi deixava um terço do gráfico vazio.
+  const lo = Math.log10(y0 > 0 ? y0 : 1) - 0.05;
+  const hi = Math.log10(y1 > 0 ? y1 : 10) + 0.05;
+  // Arredondados a um décimo de pixel: o `Math.log10` do servidor e o do navegador diferem na 15ª casa, e o SVG sem arredondar não hidrata igual.
+  const px = useCallback((t: number) => Math.round((G.esq + (t1 > t0 ? ((t - t0) / (t1 - t0)) * largura : 0)) * 10) / 10, [t0, t1, largura]);
+  const py = useCallback((v: number) => Math.round((G.topo + ((hi - Math.log10(v)) / (hi - lo || 1)) * altura) * 10) / 10, [hi, lo, altura]);
 
   const aoMover = useCallback(
     (e: React.PointerEvent<SVGSVGElement>) => {
@@ -115,7 +121,7 @@ export default function PrecoLiquidacao({
   if (!(t1 > t0) || preco.length === 0) return null;
 
   const ticksY: number[] = [];
-  for (let e = lo; e <= hi; e++) for (const m of [1, 3]) if (m * 10 ** e >= 10 ** lo && m * 10 ** e <= 10 ** hi) ticksY.push(m * 10 ** e);
+  for (let e = Math.floor(lo); e <= Math.ceil(hi); e++) for (const m of [1, 3]) if (m * 10 ** e >= 10 ** lo && m * 10 ** e <= 10 ** hi) ticksY.push(m * 10 ** e);
   const ticksX: number[] = [];
   for (let a = new Date(t0 * 1000).getUTCFullYear() + 1; ; a += largura < 420 ? 2 : 1) {
     const t = Date.UTC(a, 0, 1) / 1000;
@@ -136,13 +142,13 @@ export default function PrecoLiquidacao({
           <svg width="16" height="4" aria-hidden>
             <line x1="0" x2="16" y1="2" y2="2" stroke="var(--c-r)" strokeWidth="2" strokeDasharray="4 3" />
           </svg>
-          liquidação do robô (a mais alta das subcontas)
+          {rotulos ? `liquidação · ${nomes.azul}` : "liquidação do robô (a mais alta das subcontas)"}
         </span>
         <span className="flex items-center gap-1.5">
           <svg width="16" height="4" aria-hidden>
             <line x1="0" x2="16" y1="2" y2="2" stroke="var(--c-l)" strokeWidth="2" strokeDasharray="4 3" />
           </svg>
-          liquidação do DCA 3x · ✕ liquidado
+          {rotulos ? `liquidação · ${nomes.vermelho}` : "liquidação do DCA 3x"} · ✕ liquidado
         </span>
         <span className="text-black/35 dark:text-white/35">escala log</span>
       </div>
@@ -152,7 +158,7 @@ export default function PrecoLiquidacao({
           viewBox={`0 0 ${W} ${H}`}
           className="w-full h-auto touch-none"
           role="img"
-          aria-label={`O preço do BTC desde 2017 e o preço de liquidação do DCA 3x e do robô; o DCA 3x foi liquidado ${liquidacoes.length} vezes`}
+          aria-label={`O preço do BTC desde ${nomes.desde} e o preço de liquidação: ${nomes.vermelho}, liquidado ${liquidacoes.length} vez(es), e ${nomes.azul}`}
           onPointerMove={aoMover}
           onPointerLeave={() => setAlvo(null)}
         >
@@ -200,20 +206,20 @@ export default function PrecoLiquidacao({
               {naMira.r !== null ? (
                 <>
                   <span className="font-semibold">{usdCurto(naMira.r)}</span>{" "}
-                  <span className="text-black/45 dark:text-white/45">liquida o robô ({Math.round((1 - naMira.r / naMira.p) * 100)}% abaixo)</span>
+                  <span className="text-black/45 dark:text-white/45">liquida {nomes.azul} ({Math.round((1 - naMira.r / naMira.p) * 100)}% abaixo)</span>
                 </>
               ) : (
-                <span className="text-black/45 dark:text-white/45">o robô sem posição que liquide</span>
+                <span className="text-black/45 dark:text-white/45">{nomes.azul}: sem comprada que liquide</span>
               )}
             </p>
             <p className="mt-0.5 tabular-nums">
               {naMira.l !== null ? (
                 <>
                   <span className="font-semibold">{usdCurto(naMira.l)}</span>{" "}
-                  <span className="text-black/45 dark:text-white/45">liquida o DCA 3x ({Math.round((1 - naMira.l / naMira.p) * 100)}% abaixo)</span>
+                  <span className="text-black/45 dark:text-white/45">liquida {nomes.vermelho} ({Math.round((1 - naMira.l / naMira.p) * 100)}% abaixo)</span>
                 </>
               ) : (
-                <span className="text-black/45 dark:text-white/45">o DCA 3x sem posição (liquidado)</span>
+                <span className="text-black/45 dark:text-white/45">{rotulos ? `${nomes.vermelho}: sem comprada que liquide` : "o DCA 3x sem posição (liquidado)"}</span>
               )}
             </p>
           </div>

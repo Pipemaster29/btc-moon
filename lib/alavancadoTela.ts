@@ -23,6 +23,7 @@ import * as A from "./alavancado";
 import type { DiaBtc } from "./cicloBtc";
 import { DATAS_ANTES_DE_2013, REGRAS_CICLO, simularAdaptativo } from "./cicloBtc";
 import type { VelaDeHojePerp } from "./perpetuoBtc";
+import * as P from "./planoCiclo";
 
 const DIA = 86_400;
 /** O primeiro dia da série da conta: a grade é medida daqui. */
@@ -82,6 +83,46 @@ export interface RoboTela {
   seFecharAgora: number | null;
 }
 
+/** Uma conta do plano, refeita nesta montagem. */
+export interface ContaPlanoTela {
+  id: (typeof P.CONTAS_DO_PLANO)[number]["id"];
+  nome: string;
+  regras: P.RegrasPlano;
+  final: number;
+  liquidacoes: { t: number; preco: number }[];
+  cortes: number;
+  perto: A.PertoDaLiquidacao | null;
+  queda: A.QuedaEmDinheiro;
+  estado: P.EstadoPlano;
+  amanha: P.ResultadoPlano["amanha"];
+  /** Se a compra parada de amanhã executar no nível: a comprada que o plano abre. */
+  hipotese: ReturnType<typeof P.seComprarNaParada>;
+  curva: Ponto[];
+  /** A liquidação da comprada, por semana; nulo vendido, em dólar ou abaixo de 5% do preço. */
+  liq: { t: number; v: number | null }[];
+  operacoes: A.Operacao[];
+  /** O que já executou na vela de hoje, aberta. */
+  hoje: A.Operacao[];
+  seFecharAgora: number | null;
+}
+
+/** O plano do pedido de 07/12 ("menos radical"), começando em 01/12/2018. */
+export interface PlanoTela {
+  inicio: number;
+  /** As contas com a agenda da aba Bitcoin, a do pedido. */
+  contas: ContaPlanoTela[];
+  /** As mesmas contas com a agenda aprendida: o patrimônio e as liquidações. */
+  aprendida: { id: ContaPlanoTela["id"]; final: number; liquidacoes: number; fase: P.FasePlano }[];
+  /** As operações do ciclo publicado desde 2018: compra, venda, topo falso. */
+  marcas: { t: number; tipo: string; preco: number }[];
+  /** O fundo candidato da agenda publicada e a compra parada armada com ele. */
+  candidato: { t: number; preco: number } | null;
+  dca: { curva: Ponto[]; final: number; queda: A.QuedaEmDinheiro };
+  aportado: Ponto[];
+  aportadoTotal: number;
+  preco: Ponto[];
+}
+
 export interface TelaAlavancada {
   /** O último dia FECHADO das velas da conta. */
   ultimoDia: number;
@@ -114,7 +155,11 @@ export interface TelaAlavancada {
     estado: A.ResultadoConta["estado"];
   };
   preco: Ponto[];
+  plano: PlanoTela;
 }
+
+/** O começo do plano: 01/12/2018, para a conta existir antes da compra de 19/12/2018 ("se ele entrar igual o algoritmo da página do bitcoin no dia 19/12/2018"). */
+export const INICIO_PLANO = Date.UTC(2018, 11, 1) / 1000;
 
 /** Uma amostra por semana (domingo UTC), mais o último dia e os dias pedidos em `manter`. */
 function semanal<T extends { t: number }>(xs: T[], manter?: Set<number>): T[] {
@@ -250,6 +295,7 @@ export function montarTela(entrada: {
   const liqs = new Set(ing.operacoes.filter((o) => o.tipo === "liquidada").map((o) => o.t));
   let acumulado = 0;
   const aportado = dca.map((c) => ({ t: c.t, v: (acumulado += c.aporte) }));
+  const plano = montarPlano(serie, comHoje, hoje, bitstamp, regimes.ciclo);
   const estadoCiclo = ciclo.estado;
   const vendas = ciclo.marcas.filter((m) => m.tipo === "venda");
   const compras = ciclo.marcas.filter((m) => m.tipo === "compra" || m.tipo === "topo falso");
@@ -281,5 +327,63 @@ export function montarTela(entrada: {
       estado: ing.estado,
     },
     preco: semanal(serie.filter((d) => d.t >= INICIO_ROBO), liqs).map((d) => ({ t: d.t, v: d.fecha })),
+    plano,
+  };
+}
+
+/**
+ * O PLANO na tela: as contas de `P.CONTAS_DO_PLANO` com a agenda da aba
+ * Bitcoin, refeitas com as velas de hoje, e as mesmas com a agenda aprendida.
+ * O mesmo motor de `npm run medir-plano`.
+ */
+function montarPlano(serie: A.DiaConta[], comHoje: A.DiaConta[] | null, hoje: VelaDeHojePerp | null, bitstamp: DiaBtc[], regimeAprendido: A.PassoRegime[]): PlanoTela {
+  const publicada = simularAdaptativo(bitstamp, REGRAS_CICLO);
+  const regime = A.regimeDoCiclo(serie, publicada);
+  const contas: ContaPlanoTela[] = P.CONTAS_DO_PLANO.map((c) => {
+    const r = P.simularPlano(serie, regime, c.regras, { inicio: INICIO_PLANO });
+    // Com a vela de hoje no fim, o regime ganha um passo: o de hoje é o "amanhã" do último fechamento.
+    const prov = comHoje ? P.simularPlano(comHoje, [...regime.slice(0, serie.length + 1), regime[serie.length]], c.regras, { inicio: INICIO_PLANO }) : null;
+    const dias = new Set(r.operacoes.map((o) => o.t));
+    const amostra = semanal(r.curva, dias);
+    const par = r.amanha.noLivro.find((o) => o.tipo === "compra parada");
+    return {
+      id: c.id,
+      nome: c.nome,
+      regras: c.regras,
+      final: r.final,
+      liquidacoes: r.operacoes.filter((o) => o.tipo === "liquidada").map((o) => ({ t: o.t, preco: o.preco })),
+      cortes: r.cortes,
+      perto: A.pertoDaLiquidacao(r.curva),
+      queda: A.quedaEmDinheiro(r.curva),
+      estado: r.estado,
+      amanha: r.amanha,
+      hipotese: par ? P.seComprarNaParada(r.estado, c.regras, par.preco) : null,
+      curva: amostra.map((p) => ({ t: p.t, v: p.patrimonio })),
+      // Abaixo de 5% do preço a linha fica fora: a conta recomeçada com US$ 1 mil em 04/2020 liquidaria a US$ 300 e achataria o gráfico. Os 20% do
+      // robô cortariam aqui 2019 inteiro, que é a história da liquidação.
+      liq: amostra.map((p) => ({ t: p.t, v: p.lado > 0 && p.liquidacao > 0.05 * p.fecha ? p.liquidacao : null })),
+      operacoes: r.operacoes,
+      hoje: prov && hoje ? prov.operacoes.filter((o) => o.t === hoje.t) : [],
+      seFecharAgora: prov && hoje ? prov.final : null,
+    };
+  });
+  const aprendida = P.CONTAS_DO_PLANO.map((c) => {
+    const r = P.simularPlano(serie, regimeAprendido, c.regras, { inicio: INICIO_PLANO });
+    return { id: c.id, final: r.final, liquidacoes: r.liquidacoes, fase: r.estado.fase };
+  });
+  const dca = A.dcaAVista(serie, INICIO_PLANO);
+  let acumulado = 0;
+  const aportado = dca.map((c) => ({ t: c.t, v: (acumulado += c.aporte) }));
+  const dias = new Set(contas.flatMap((c) => c.operacoes.filter((o) => o.tipo === "liquidada").map((o) => o.t)));
+  return {
+    inicio: INICIO_PLANO,
+    contas,
+    aprendida,
+    marcas: publicada.marcas.filter((m) => m.t >= Date.UTC(2017, 6, 1) / 1000).map((m) => ({ t: m.t, tipo: m.tipo, preco: m.preco })),
+    candidato: publicada.estado.procurando === "fundo" ? publicada.estado.candidato : null,
+    dca: { curva: semanal(dca).map((c) => ({ t: c.t, v: c.patrimonio })), final: dca.at(-1)?.patrimonio ?? 0, queda: A.quedaEmDinheiro(dca) },
+    aportado: semanal(aportado),
+    aportadoTotal: acumulado,
+    preco: semanal(serie.filter((d) => d.t >= INICIO_PLANO), dias).map((d) => ({ t: d.t, v: d.fecha })),
   };
 }

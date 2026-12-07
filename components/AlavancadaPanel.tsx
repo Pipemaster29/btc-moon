@@ -101,9 +101,9 @@ export function Agora({ tela }: { tela: TelaAlavancada }) {
             A busca do fundo abriu em {dia(c.abre)}
             {c.candidato ? (
               <>
-                ; o fundo candidato é a mínima de {dia(c.candidato.t)}, {usd(c.candidato.preco)} (Bitstamp). A <strong>compra parada</strong> fica 20% acima
-                dele, {c.parada ? usd(c.parada) : "—"}, e executa dentro da vela que a alcançar — sem esperar o fechamento. Se vier mínima nova, o
-                candidato desce e a ordem do dia seguinte desce junto.
+                ; o fundo candidato é a menor mínima desde então — a de {dia(c.candidato.t)}, {usd(c.candidato.preco)} na Bitstamp, e não a mínima de
+                hoje. A <strong>compra parada</strong> fica 20% acima dele: {usd(c.candidato.preco)} × 1,2 = {c.parada ? usd(c.parada) : "—"}, e executa dentro
+                da vela que a alcançar — sem esperar o fechamento. Se vier mínima nova, o candidato desce e a ordem do dia seguinte desce junto.
               </>
             ) : (
               <>; ainda sem candidato.</>
