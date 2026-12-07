@@ -17,6 +17,7 @@ import type { Operacao } from "@/lib/alavancado";
 import { usd, usdMil } from "./AlavancadaPanel";
 import CurvaCiclo from "./CurvaCiclo";
 import PrecoLiquidacao from "./PrecoLiquidacao";
+import AlertaDaEstrategia from "./AlertaDaEstrategia";
 
 const CARTAO = "rounded-xl border border-black/10 dark:border-white/10 p-5";
 const SUAVE = "text-black/55 dark:text-white/55";
@@ -56,6 +57,128 @@ function regrasEmPalavras(r: RegrasPlano): string {
   if (r.corte) partes.push(`corte a ${pct(r.corte)} da liquidação`);
   partes.push(r.vendida > 0 ? `vendida de ${vezes(r.vendida)} no urso` : "em dólar no urso");
   return partes.join(", ");
+}
+
+/**
+ * A ESTRATÉGIA DO CICLO DE 2026, AO VIVO (07/12, a pedido: "coloque esse
+ * algoritmo no ao vivo [...] ela teria comprado ou ainda não comprou e deixar
+ * ela no ao vivo com alerta de que iria comprar"). As três contas de
+ * `ESTRATEGIA_2026` com a agenda aprendida, refeitas a cada montagem, e o alerta
+ * sobre a vela de hoje do perpétuo.
+ */
+export function EstrategiaAoVivo({ tela }: { tela: TelaAlavancada }) {
+  const es = tela.plano.estrategia;
+  const ci = tela.ciclo;
+  const rec = es.contas[0];
+  const parada = rec.amanha.noLivro.find((o) => o.tipo === "compra parada")?.preco ?? null;
+  const comprou = es.contas.some((c) => c.hoje.some((o) => o.tipo === "abre" || o.tipo === "aumenta"));
+  const preco = tela.hoje?.ultimo ?? null;
+  const h10 = es.comecarHoje;
+  return (
+    <section className={CARTAO}>
+      <h2 className="text-lg font-semibold">A estratégia no ciclo de 2026, ao vivo</h2>
+      <p className={`${SUAVE} text-sm mt-1 max-w-3xl`}>
+        O plano com as datas <strong>aprendidas</strong>: em cada dia, a busca do topo e do fundo abre na média das durações dos ciclos que já tinham acontecido
+        até ali, sem olhar o ciclo de agora. São três contas desde 12/2018 (US$ 10 mil e US$ 1 mil por mês), no mesmo motor e com a mesma liquidação da Binance
+        do resto da aba.
+      </p>
+
+      <div className="mt-4 max-w-3xl space-y-2 text-sm text-black/75 dark:text-white/75">
+        <p>
+          <strong>
+            {rec.estado.fase === "comprado" ? "Já comprou." : comprou ? "Comprou hoje, dentro da vela." : "Ainda não comprou."}
+          </strong>{" "}
+          {ci.ultimaVenda && rec.estado.fase !== "comprado" && (
+            <>
+              A estratégia vendeu tudo no sinal de topo de {dia(ci.ultimaVenda.t)} ({usd(ci.ultimaVenda.preco)} na Bitstamp) e está vendida em 0,5x desde
+              então.{" "}
+            </>
+          )}
+          {ci.procurando === "fundo" && ci.candidato && parada !== null && (
+            <>
+              A busca do fundo abriu em {dia(ci.abre)}; o fundo candidato é a mínima de {dia(ci.candidato.t)}, {usd(ci.candidato.preco)} na Bitstamp, e a{" "}
+              <strong>compra parada está em {usd(parada)}</strong> ({usd(ci.candidato.preco)} × 1,2). Ela executa quando a máxima do perpétuo chegar lá; se o
+              BTC fizer uma mínima mais baixa antes disso, o candidato e a ordem descem juntos no fechamento.
+            </>
+          )}
+        </p>
+      </div>
+
+      <div className="mt-4">
+        <AlertaDaEstrategia inicial={tela.hoje} nivel={rec.estado.fase === "comprado" ? null : parada} escorregada={0.002} />
+      </div>
+
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-[56rem] text-sm tabular-nums">
+          <thead className={`${SUAVE} text-xs`}>
+            <tr className="text-left">
+              <th className="py-1 pr-3 font-normal min-w-[14rem]">conta</th>
+              <th className="py-1 pr-3 font-normal min-w-[8rem]">hoje</th>
+              <th className="py-1 pr-3 font-normal min-w-[10rem]">posição</th>
+              <th className="py-1 pr-3 font-normal">liquidada</th>
+              <th className="py-1 pr-3 font-normal min-w-[18rem]">se a compra executar</th>
+            </tr>
+          </thead>
+          <tbody>
+            {es.contas.map((c) => {
+              const h = c.hipotese;
+              const corte = c.amanha.noLivro.find((o) => o.tipo === "corte");
+              return (
+                <tr key={c.id} className="border-t border-black/5 dark:border-white/5 align-top">
+                  <td className="py-2 pr-3">
+                    <p className="font-medium">{c.nome}</p>
+                    <p className={NOTA}>{regrasEmPalavras(c.regras)}</p>
+                  </td>
+                  <td className="py-2 pr-3">
+                    {usdMil(c.final)}
+                    {c.seFecharAgora !== null && <p className={NOTA}>se fechar agora: {usdMil(c.seFecharAgora)}</p>}
+                  </td>
+                  <td className="py-2 pr-3">
+                    {posicao(c)}
+                    {c.estado.qtd !== 0 && <p className={NOTA}>liquida em {preco !== null ? liquidaEm(c.estado.liquidacao, preco) : usd(c.estado.liquidacao)}</p>}
+                  </td>
+                  <td className="py-2 pr-3">{c.liquidacoes.length ? c.liquidacoes.map((l) => dia(l.t)).join(", ") : "nunca"}</td>
+                  <td className="py-2 pr-3">
+                    {h ? (
+                      <>
+                        compra {btc(h.qtd)} ({usdMil(h.nocional)}) perto de {usd(h.preco)}; liquidação em <strong>{usd(h.liquidacao)}</strong>, {pct(1 - h.liquidacao / h.preco)}{" "}
+                        abaixo.
+                        <p className={NOTA}>
+                          {c.regras.escada.length === 0
+                            ? "Sem escada: o aporte do mês fica na conta e abaixa a liquidação."
+                            : c.regras.escadaDoAporte
+                              ? `Escada em ${h.escada.map((e) => usd(e.preco)).join(", ")}, só com os aportes que chegarem depois da compra; o lucro fica parado.`
+                              : `Escada em ${h.escada.map((e) => usd(e.preco)).join(", ")}.`}
+                          {corte && ` Hoje o corte está em ${usd(corte.preco)}, contra a vendida; depois da compra, a 20% da liquidação nova.`}
+                        </p>
+                      </>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      {h10 && parada !== null && (
+        <p className="mt-4 max-w-3xl text-sm text-black/75 dark:text-white/75">
+          <strong>Quem começar hoje</strong> com US$ 10 mil na conta recomendada compra {btc(h10.qtd)} ({usdMil(h10.nocional)} de nocional) se a ordem executar, e
+          fica com a liquidação em <strong>{usd(h10.liquidacao)}</strong>, {pct(1 - h10.liquidacao / h10.preco)} abaixo da compra e{" "}
+          {pct(1 - h10.liquidacao / ci.candidato!.preco)} abaixo do fundo candidato. Os US$ 4 mil fora da posição ficam na conta como margem.
+        </p>
+      )}
+
+      <p className={`${NOTA} mt-4 max-w-3xl`}>
+        O que isto não é: previsão. As datas aprendidas abriram a busca do topo de 2021 depois da queda, e são três ciclos. Nas 8 colunas medidas (as duas
+        agendas, desde 01/2017 e desde 12/2018, o financiamento e o custo em dobro), a sem escada nunca foi liquidada; a versão só com os aportes não foi com o
+        custo de verdade, passou a 11% da liquidação desde 2017 e foi liquidada 2 vezes nas duas colunas de financiamento em dobro; o corte a segura nas 8,
+        rendendo menos. O alerta também sai pelo Telegram do workflow, de retrato em retrato (~15 a 20 min).
+      </p>
+    </section>
+  );
 }
 
 /** O plano: a leitura do pedido, o que ele faz hoje e as ordens no livro. */

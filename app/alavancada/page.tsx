@@ -7,7 +7,7 @@ import type { MedicaoPlano } from "@/lib/planoCiclo";
 import { juntarPerpetuo, lerPerpetuoBtc, type VelaDeHojePerp } from "@/lib/perpetuoBtc";
 import { montarTela } from "@/lib/alavancadoTela";
 import { Agora, Ataques, Escolhas, ODinheiro, Operacoes, PorInicio, RealESuposto, SeuTresX } from "@/components/AlavancadaPanel";
-import { PlanoAfirmacao, PlanoDinheiro, PlanoFases, PlanoHoje, PlanoMedido, PlanoOperacoes } from "@/components/PlanoPanel";
+import { EstrategiaAoVivo, PlanoAfirmacao, PlanoDinheiro, PlanoFases, PlanoHoje, PlanoMedido, PlanoOperacoes } from "@/components/PlanoPanel";
 import { Cabeca, Pagina, Secao } from "@/components/Pagina";
 
 export const revalidate = 300;
@@ -64,6 +64,7 @@ export default async function Alavancada() {
         secoes={
           m
             ? [
+                { id: "estrategia", rotulo: "Ciclo de 2026, ao vivo" },
                 { id: "hoje", rotulo: "Hoje" },
                 { id: "plano", rotulo: "O seu plano" },
                 { id: "plano-dinheiro", rotulo: "O plano desde 2018" },
@@ -94,6 +95,9 @@ export default async function Alavancada() {
       </Cabeca>
       {m ? (
         <>
+          <Secao id="estrategia">
+            <EstrategiaAoVivo tela={m.tela} />
+          </Secao>
           <Secao id="hoje">
             <Agora tela={m.tela} />
           </Secao>

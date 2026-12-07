@@ -370,6 +370,24 @@ no código, com número:
   altcoin. `npm run medir-plano`, `npm run testar-plano`, `npm run
   testar-pancadas` e `npx tsx scripts/estudar-moeda.mts HBAR`.
 
+- **A estratégia do ciclo de 2026 está ao vivo, e ainda não comprou (07/12, à
+  noite), a pedido: "coloque esse algoritmo no ao vivo [...] ela teria comprado
+  ou ainda não comprou [...] com alerta de que iria comprar".** Três contas
+  desde 12/2018 com as datas APRENDIDAS (`ESTRATEGIA_2026`): sem a escada (a
+  recomendada), a escada só com os aportes desde a compra (`escadaDoAporte`, a
+  versão do usuário: o lucro fica parado) e ela com o corte. Nas 8 colunas, a
+  sem escada nunca liquida; a dos aportes não liquida com o custo de verdade
+  (US$ 3,06 mi desde 12/2018 nas datas da aba Bitcoin, 0,92 nas aprendidas),
+  passa a 11% da liquidação desde 2017 e liquida 2 vezes com o financiamento em
+  dobro; o corte a segura nas 8. Em 07/12 as três estão vendidas desde o topo
+  de 18/10/2025 (US$ 106.470), o fundo candidato é US$ 40.782 (05/12) e a
+  compra parada, US$ 48.939; a máxima do perpétuo no dia foi US$ 48.750. O
+  alerta (`lib/alertaEstrategia.ts`, `lerAlerta`) é o mesmo na página
+  (`AlertaDaEstrategia`, sobre a vela ao vivo, com aviso opcional do navegador)
+  e no Telegram (`npm run plano-alerta`, dentro do retrato do workflow, com a
+  memória em `data/plano-alerta.json` na branch `dados`): "perto" a 3% do nível
+  — escolha de tela, não medição — e "executou" quando a máxima passa dele.
+
 Se você for propor algo novo, meça primeiro. Se não der para medir, escreva que
 não deu.
 
@@ -395,6 +413,7 @@ npm run medir-ciclo  # o padrão dos 1.064 / 364 dias e a grade → data/ciclo-m
 npm run medir-vix    # a regra do VIX (>30 compra, <15 apara): passado, grade, placebo e o futuro → data/vix-medicao.json (à mão, no main)
 npm run baixar-perpetuo-btc # as velas diárias e o financiamento do perpétuo BTCUSDT da Binance → data/btc-perpetuo-diario.json (à mão, no main)
 npm run medir-alavancado    # a conta alavancada: a grade, os dois robôs, os inícios e os ataques → data/alavancado-medicao.json (à mão, no main)
+npm run plano-alerta # o alerta da estratégia de 2026 (perto de comprar / comprou) pelo Telegram → data/plano-alerta.json (no workflow, dentro do retrato)
 npm run medir-plano  # o plano de 07/12 (60% a 3x, escada na reserva, vendida de 0,5x): contas, afirmação, grade e corte → data/plano-medicao.json (à mão, no main)
 npm run dados        # traz para data/ os dados vivos do robô (branch `dados`)
 ```
@@ -404,7 +423,7 @@ que o robô grava moram na branch `dados`, não no `main`** (armadilha nº 10). 
 disco local eles só aparecem depois de `npm run dados`.
 
 O GitHub Actions (`.github/workflows/monitor.yml`) roda `panorama` + `carteira` +
-`robos` + `baleias` + `insiders` + `previsao` + `garimpar` + `placar` + `fluxo-binance`, e `medir-sinais` uma vez por dia, e
+`robos` + `baleias` + `insiders` + `previsao` + `plano-alerta` + `garimpar` + `placar` + `fluxo-binance`, e `medir-sinais` uma vez por dia, e
 commita o resultado **na branch `dados`** (`scripts/dados.sh`), que a Vercel não
 vigia. **O cron pede 48 execuções por dia e o GitHub entrega cerca
 de sete** — é limitação da plataforma, contornada pela DURAÇÃO de cada execução
@@ -619,7 +638,7 @@ deles e as posições dos robôs no fim de tudo.
 | `lib/alavancado.ts` | a conta alavancada do BTC: a série (Bitstamp até 09/2019, o perpétuo depois, `montarSerie`, e o financiamento estimado antes, `modeloDeFinanciamento`), os regimes (`regimeDoCiclo`, `regimeDaMedia`, `regimeSempre`, cada um com o passo de amanhã no fim), a liquidação da Binance (`precoDeLiquidacao`, `DEGRAUS_BTCUSDT`), a conta (`simularConta`: aporte antes da abertura, a ordem do fechamento na abertura, a compra parada, a limitada e o corte dentro da vela, a mínima contra a conta, o financiamento no fechamento), a grade (`gradeDeRegras`), a escolha de cada 1º de janeiro (`escolherPeloPassado`) e a cesta (`faixasDaCesta`, `rodarCesta`). **Puro e sem `node:`**: a medição e a página chamam as mesmas funções |
 | `lib/alavancadoTela.ts` | a aba Alavancada montada a cada visita: a agenda gravada (ou a escolha do ano novo, feita aqui com a grade, ~2,6 s), a conta refeita com as velas de hoje, a vela aberta por cima (`diaDeHoje`: o que JÁ executou dentro dela), a liquidação que cada subconta teria se a compra parada executar, e os eventos com o motivo. **Puro e sem `node:`** |
 | `lib/planoCiclo.ts` | o plano de 07/12 sobre o motor alavancado: a fração comprada na compra parada do ciclo, a escada na reserva (limitadas armadas no fechamento da maior alta, a partir da vela seguinte à entrada), a vendida na venda do ciclo, a guarda e o corte (`simularPlano`), as fases de 07/12 à noite (`acumulacaoDias`, a escada só nos primeiros dias depois da compra; `piso`, nenhuma compra com a liquidação acima da menor mínima desde a saída; `aporteAVista`, parte do aporte em BTC fora da conta, que sobrevive à liquidação; `FASES_DO_PLANO`), a hipótese da compra parada (`seComprarNaParada`) e a grade (`gradeDoPlano`). A liquidação é a mesma `precoDeLiquidacao`. **Puro e sem `node:`** |
-| `components/PlanoPanel.tsx` | o plano na aba Alavancada: hoje, o dinheiro das contas, a liquidação de cada uma sobre o preço (`PrecoLiquidacao` com `rotulos`), a afirmação de 19/12/2018, a medição, as fases (`PlanoFases`) e as operações com o motivo |
+| `components/PlanoPanel.tsx` | o plano na aba Alavancada: a estratégia do ciclo de 2026 ao vivo (`EstrategiaAoVivo`, com `AlertaDaEstrategia` e a assinatura `useVelaPerp` de `components/velaPerpViva.ts`, a mesma do `VelaPerpAoVivo`), hoje, o dinheiro das contas, a liquidação de cada uma sobre o preço (`PrecoLiquidacao` com `rotulos`), a afirmação de 19/12/2018, a medição, as fases (`PlanoFases`) e as operações com o motivo |
 | `lib/perpetuoBtc.ts` | a leitura do perpétuo BTCUSDT da Binance, sem chave: velas do negociado e da marcação e o financiamento somado por dia, mais a vela de hoje (`lerPerpetuoBtc`); o download inteiro e a página usam a mesma. **Puro e sem `node:`** |
 | `components/AlavancadaPanel.tsx`, `PrecoLiquidacao.tsx`, `VelaPerpAoVivo.tsx` | a aba: o que o robô faz hoje, o dinheiro desde 2017 (`CurvaCiclo`), os outros inícios, o DCA 3x com o preço contra a liquidação, as regras de cada ano, os ataques, as operações com o motivo e o que é real; e a vela de hoje ao vivo contra as ordens no livro |
 | `lib/pancadas.ts` | as PANCADAS de uma moeda (fechamento ≥ +50% em 7 dias): a forma (assimetria, agrupamento, a parte da alta que vem delas) e o teste de comprar depois, com o ataque por mês; e acumular à vista com a venda na pancada (`acumularAVista`: o aporte do mês a mercado, a venda decidida no fechamento da pancada na abertura seguinte, a recompra por limitada, em 12 aportes ou nunca, e `eventos` para o sorteio). `npm run testar-pancadas` trava os casos. **Puro e sem `node:`** |
@@ -687,6 +706,7 @@ vesting, estudos) ficam no `main`: a página os lê do disco do build.
 | `data/btc-perpetuo-diario.json` | o perpétuo BTCUSDT da Binance por dia desde 09/2019, `[t, abre, alta, baixa, fecha, baixaMarcacao, altaMarcacao, financiamento]`; a página completa por cima os dias que faltam até ontem e lê a vela de hoje. Fica no `main` | `npm run baixar-perpetuo-btc` |
 | `data/alavancado-medicao.json` | a conta alavancada: a agenda de cada robô (`publicados[].faixas`, a regra de cada subconta em cada ano), os rankings de cada 1º de janeiro, os seis inícios, o DCA 3x, os ataques e os tetos de queda. A página refaz a conta com a agenda; sem o ano corrente nela, escolhe ela mesma. Fica no `main` | `npm run medir-alavancado` |
 | `data/plano-medicao.json` | o plano de 07/12: as quatro contas (como escrito, com corte, sem escada, sem vendida) e o à vista em dois inícios e duas agendas, a afirmação de 19/12/2018, a posição na grade de 256, o corte em cada combinação e ataque e as fases (`fases`: as variantes, a janela de acumulação de 30 dias a sempre com e sem o piso, a fração à vista, a escada de 2019, a vela de 2020 e os degraus de cada ciclo). A página refaz o plano a cada montagem; a medição só alimenta o que foi medido. Fica no `main` | `npm run medir-plano` |
+| `data/plano-alerta.json` | **do robô, na branch `dados`**: o último aviso da estratégia de 2026 (o dia da vela, o grau avisado, o nível); o Telegram só avisa quando o grau SOBE no mesmo dia | `npm run plano-alerta` |
 | `data/garimpo.json` | o que o universo da Binance devolveu | `npm run garimpar` |
 | `data/fluxo-binance-AAAA-MM.jsonl` | o que entrou e saiu da carteira quente da Binance, por moeda com perpétuo, **em duas portas**: `cmp`/`vnd` pelo executor de swap (varejo comprando/vendendo na DEX) e `dep`/`saq` direto (depósito/saque). Janelas cortadas na meia-noite UTC, cada uma com falhas, lacuna e a contraparte dominante. **Só existe para frente**: o nó guarda ~100 h | `npm run fluxo-binance` |
 | `data/fluxo-binance.json` | o último bloco lido, a identificação de cada token (perpétuo e preço conferidos, última passagem) e a memória das em vista já anunciadas. **É daqui que sai o conjunto em vista** | idem |

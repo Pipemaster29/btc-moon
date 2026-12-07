@@ -592,7 +592,8 @@ export function seComprarNaParada(
     liquidacao: A.precoDeLiquidacao(qtd, p, caixa, degraus),
     reserva,
     patrimonio: caixa,
-    escada: [...regras.escada].sort((a, b) => a.queda - b.queda).map((e) => ({ preco: p * (1 - e.queda), margem: e.fracao * reserva })),
+    // Com a escada dos aportes, o pote zera na compra: o degrau só tem dinheiro depois do primeiro aporte.
+    escada: [...regras.escada].sort((a, b) => a.queda - b.queda).map((e) => ({ preco: p * (1 - e.queda), margem: regras.escadaDoAporte ? 0 : e.fracao * reserva })),
   };
 }
 
@@ -650,6 +651,22 @@ export const CONTAS_DO_PLANO: { id: "pedido" | "corte" | "semEscada" | "semVendi
   { id: "corte", nome: "o plano com corte", regras: { ...PLANO_DO_PEDIDO, corte: 0.2 } },
   { id: "semEscada", nome: "sem a escada", regras: { ...PLANO_DO_PEDIDO, escada: [] } },
   { id: "semVendida", nome: "sem a vendida", regras: { ...PLANO_DO_PEDIDO, vendida: 0 } },
+];
+
+/**
+ * A ESTRATÉGIA DO CICLO DE 2026, AO VIVO (07/12, a pedido: "coloque esse
+ * algoritmo no ao vivo com essa estratégia para o ciclo de 2026 [...] com
+ * alerta de que iria comprar"). Roda com a agenda APRENDIDA (as datas que se
+ * sabiam em cada dia), a do pedido de "entender o passado para ajustar e
+ * prever o futuro". São três contas desde 12/2018, medidas na mesma noite:
+ * sem a escada (a recomendada: nunca liquidada nas 8 colunas), a versão do
+ * usuário (a escada só com os aportes desde a compra, o lucro parado) e ela com
+ * o corte, que é a única das três que tem uma ordem para não ser liquidada.
+ */
+export const ESTRATEGIA_2026: { id: "semEscada" | "aportes" | "aportesCorte"; nome: string; regras: RegrasPlano }[] = [
+  { id: "semEscada", nome: "sem a escada (a recomendada)", regras: { ...PLANO_DO_PEDIDO, escada: [] } },
+  { id: "aportes", nome: "escada só com os aportes", regras: { ...PLANO_DO_PEDIDO, escadaDoAporte: "aporte" } },
+  { id: "aportesCorte", nome: "escada só com os aportes + corte", regras: { ...PLANO_DO_PEDIDO, escadaDoAporte: "aporte", corte: 0.2 } },
 ];
 
 /**

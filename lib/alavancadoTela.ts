@@ -85,7 +85,7 @@ export interface RoboTela {
 
 /** Uma conta do plano, refeita nesta montagem. */
 export interface ContaPlanoTela {
-  id: (typeof P.CONTAS_DO_PLANO)[number]["id"];
+  id: string;
   nome: string;
   regras: P.RegrasPlano;
   final: number;
@@ -121,6 +121,15 @@ export interface PlanoTela {
   aportado: Ponto[];
   aportadoTotal: number;
   preco: Ponto[];
+  /** A estratégia do ciclo de 2026, ao vivo, com a agenda aprendida. */
+  estrategia: EstrategiaTela;
+}
+
+/** A estratégia do ciclo de 2026 (`P.ESTRATEGIA_2026`), refeita a cada montagem com a agenda aprendida. */
+export interface EstrategiaTela {
+  contas: ContaPlanoTela[];
+  /** Quem começar hoje com US$ 10 mil: a comprada que a compra parada abriria. */
+  comecarHoje: ReturnType<typeof P.seComprarNaParada>;
 }
 
 export interface TelaAlavancada {
@@ -339,34 +348,7 @@ export function montarTela(entrada: {
 function montarPlano(serie: A.DiaConta[], comHoje: A.DiaConta[] | null, hoje: VelaDeHojePerp | null, bitstamp: DiaBtc[], regimeAprendido: A.PassoRegime[]): PlanoTela {
   const publicada = simularAdaptativo(bitstamp, REGRAS_CICLO);
   const regime = A.regimeDoCiclo(serie, publicada);
-  const contas: ContaPlanoTela[] = P.CONTAS_DO_PLANO.map((c) => {
-    const r = P.simularPlano(serie, regime, c.regras, { inicio: INICIO_PLANO });
-    // Com a vela de hoje no fim, o regime ganha um passo: o de hoje é o "amanhã" do último fechamento.
-    const prov = comHoje ? P.simularPlano(comHoje, [...regime.slice(0, serie.length + 1), regime[serie.length]], c.regras, { inicio: INICIO_PLANO }) : null;
-    const dias = new Set(r.operacoes.map((o) => o.t));
-    const amostra = semanal(r.curva, dias);
-    const par = r.amanha.noLivro.find((o) => o.tipo === "compra parada");
-    return {
-      id: c.id,
-      nome: c.nome,
-      regras: c.regras,
-      final: r.final,
-      liquidacoes: r.operacoes.filter((o) => o.tipo === "liquidada").map((o) => ({ t: o.t, preco: o.preco })),
-      cortes: r.cortes,
-      perto: A.pertoDaLiquidacao(r.curva),
-      queda: A.quedaEmDinheiro(r.curva),
-      estado: r.estado,
-      amanha: r.amanha,
-      hipotese: par ? P.seComprarNaParada(r.estado, c.regras, par.preco) : null,
-      curva: amostra.map((p) => ({ t: p.t, v: p.patrimonio })),
-      // Abaixo de 5% do preço a linha fica fora: a conta recomeçada com US$ 1 mil em 04/2020 liquidaria a US$ 300 e achataria o gráfico. Os 20% do
-      // robô cortariam aqui 2019 inteiro, que é a história da liquidação.
-      liq: amostra.map((p) => ({ t: p.t, v: p.lado > 0 && p.liquidacao > 0.05 * p.fecha ? p.liquidacao : null })),
-      operacoes: r.operacoes,
-      hoje: prov && hoje ? prov.operacoes.filter((o) => o.t === hoje.t) : [],
-      seFecharAgora: prov && hoje ? prov.final : null,
-    };
-  });
+  const contas = P.CONTAS_DO_PLANO.map((c) => contaNaTela(c, serie, comHoje, hoje, regime));
   const aprendida = P.CONTAS_DO_PLANO.map((c) => {
     const r = P.simularPlano(serie, regimeAprendido, c.regras, { inicio: INICIO_PLANO });
     return { id: c.id, final: r.final, liquidacoes: r.liquidacoes, fase: r.estado.fase };
@@ -385,5 +367,56 @@ function montarPlano(serie: A.DiaConta[], comHoje: A.DiaConta[] | null, hoje: Ve
     aportado: semanal(aportado),
     aportadoTotal: acumulado,
     preco: semanal(serie.filter((d) => d.t >= INICIO_PLANO), dias).map((d) => ({ t: d.t, v: d.fecha })),
+    estrategia: {
+      contas: P.ESTRATEGIA_2026.map((c) => contaNaTela(c, serie, comHoje, hoje, regimeAprendido)),
+      comecarHoje: (() => {
+        const par = estrategiaParada(serie, regimeAprendido);
+        return par === null ? null : P.seComprarNaParada({ qtd: 0, entrada: 0, caixa: A.CAPITAL_3X }, P.ESTRATEGIA_2026[0].regras, par);
+      })(),
+    },
+  };
+}
+
+/** O nível da compra parada que o regime pede para amanhã, se pedir. */
+function estrategiaParada(serie: A.DiaConta[], regime: A.PassoRegime[]): number | null {
+  const passo = regime[serie.length];
+  return passo && passo.parada !== null && Number.isFinite(passo.parada) ? passo.parada : null;
+}
+
+/**
+ * Uma conta do plano na tela, com qualquer agenda. Com a vela de hoje no fim,
+ * o regime ganha um passo: o de hoje é o "amanhã" do último fechamento.
+ */
+function contaNaTela(
+  c: { id: string; nome: string; regras: P.RegrasPlano },
+  serie: A.DiaConta[],
+  comHoje: A.DiaConta[] | null,
+  hoje: VelaDeHojePerp | null,
+  regime: A.PassoRegime[],
+): ContaPlanoTela {
+  const r = P.simularPlano(serie, regime, c.regras, { inicio: INICIO_PLANO });
+  const prov = comHoje ? P.simularPlano(comHoje, [...regime.slice(0, serie.length + 1), regime[serie.length]], c.regras, { inicio: INICIO_PLANO }) : null;
+  const dias = new Set(r.operacoes.map((o) => o.t));
+  const amostra = semanal(r.curva, dias);
+  const par = r.amanha.noLivro.find((o) => o.tipo === "compra parada");
+  return {
+    id: c.id,
+    nome: c.nome,
+    regras: c.regras,
+    final: r.final,
+    liquidacoes: r.operacoes.filter((o) => o.tipo === "liquidada").map((o) => ({ t: o.t, preco: o.preco })),
+    cortes: r.cortes,
+    perto: A.pertoDaLiquidacao(r.curva),
+    queda: A.quedaEmDinheiro(r.curva),
+    estado: r.estado,
+    amanha: r.amanha,
+    hipotese: par ? P.seComprarNaParada(r.estado, c.regras, par.preco) : null,
+    curva: amostra.map((p) => ({ t: p.t, v: p.patrimonio })),
+    // Abaixo de 5% do preço a linha fica fora: a conta recomeçada com US$ 1 mil em 04/2020 liquidaria a US$ 300 e achataria o gráfico. Os 20% do
+    // robô cortariam aqui 2019 inteiro, que é a história da liquidação.
+    liq: amostra.map((p) => ({ t: p.t, v: p.lado > 0 && p.liquidacao > 0.05 * p.fecha ? p.liquidacao : null })),
+    operacoes: r.operacoes,
+    hoje: prov && hoje ? prov.operacoes.filter((o) => o.t === hoje.t) : [],
+    seFecharAgora: prov && hoje ? prov.final : null,
   };
 }

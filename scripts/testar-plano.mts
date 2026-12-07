@@ -5,6 +5,7 @@
 import * as A from "../lib/alavancado";
 import type { DiaConta, PassoRegime } from "../lib/alavancado";
 import * as P from "../lib/planoCiclo";
+import { GRAU, lerAlerta } from "../lib/alertaEstrategia";
 
 let falhas = 0;
 function caso(nome: string, ok: boolean, detalhe = "") {
@@ -210,6 +211,26 @@ console.log("\nas fases: a acumulação, o piso do ciclo e o aporte à vista");
   const r = P.simularPlano(serie(f), regime(f.length, 1), { ...P.PLANO_DO_PEDIDO, acumulacaoDias: 5, aporteAVista: 1 }, opc);
   caso("a conta é liquidada", r.liquidacoes === 1);
   caso("e o BTC à vista fica", r.estado.aVista > 0 && perto(r.final, r.estado.patrimonio + r.estado.aVista * 20_000), `${r.estado.aVista.toFixed(6)} BTC`);
+}
+
+{
+  // A estratégia do ciclo de 2026: as três contas e a hipótese da compra.
+  caso("a estratégia tem as três contas", P.ESTRATEGIA_2026.map((c) => c.id).join() === "semEscada,aportes,aportesCorte");
+  const h = P.seComprarNaParada({ qtd: 0, entrada: 0, caixa: 10_000 }, P.ESTRATEGIA_2026[1].regras, 50_000)!;
+  caso("com a escada dos aportes, a hipótese não põe a reserva nos degraus", h.escada.length === 5 && h.escada.every((e) => e.margem === 0));
+  const h0 = P.seComprarNaParada({ qtd: 0, entrada: 0, caixa: 10_000 }, P.PLANO_DO_PEDIDO, 50_000)!;
+  caso("e a do pedido põe", h0.escada[0].margem > 0);
+}
+{
+  // O alerta: a régua da página e do Telegram.
+  caso("sem nível, sem ordem", lerAlerta(null, { alta: 50, ultimo: 50 }).estado === "sem ordem");
+  caso("NaN no nível não vira ordem", lerAlerta(NaN, { alta: 50, ultimo: 50 }).estado === "sem ordem");
+  caso("a máxima no nível executa", lerAlerta(100, { alta: 100, ultimo: 90 }).estado === "executou");
+  caso("a 2% do nível está perto", lerAlerta(100, { alta: 98, ultimo: 98 }).estado === "perto");
+  caso("a 10% está longe", lerAlerta(100, { alta: 91, ultimo: 90.9 }).estado === "longe");
+  caso("sem vela não diz perto", lerAlerta(100, null).estado === "longe" && lerAlerta(100, null).falta === null);
+  caso("vela com NaN não diz executou", lerAlerta(100, { alta: NaN, ultimo: 99 }).estado === "longe");
+  caso("os graus sobem", GRAU.longe < GRAU.perto && GRAU.perto < GRAU.executou);
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\ntodos os casos passaram");
