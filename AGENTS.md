@@ -386,7 +386,17 @@ no código, com número:
   (`AlertaDaEstrategia`, sobre a vela ao vivo, com aviso opcional do navegador)
   e no Telegram (`npm run plano-alerta`, dentro do retrato do workflow, com a
   memória em `data/plano-alerta.json` na branch `dados`): "perto" a 3% do nível
-  — escolha de tela, não medição — e "executou" quando a máxima passa dele.
+  — escolha de tela, não medição — e "executou" quando a máxima passa dele. No
+  mesmo dia, a pedido ("crie um gráfico ao vivo com uma carteira começando do
+  0"), a **carteira do zero** (`carteiraDoZero`, `INICIO_DO_ZERO` = 07/12/2026,
+  `CarteiraDoZero`): as três contas desde aquela abertura, US$ 10 mil e US$ 1 mil
+  por mês, os dias fechados da montagem e o ponto de agora refeito a cada negócio
+  do perpétuo (`patrimonioAoVivo`, que já conta a compra se a máxima passar da
+  ordem com a página aberta; conferido contra o motor no fechamento seguinte, a
+  diferença é o financiamento do dia). Começando hoje ela fica em dólar até a
+  compra: a vendida só abre no sinal de topo. E a sem escada aqui (US$ 791 mil)
+  não é a de "O seu plano" (US$ 2,27 mi): lá as datas são as da aba Bitcoin,
+  tiradas depois de ver os ciclos; a página diz isso ao lado.
 
 Se você for propor algo novo, meça primeiro. Se não der para medir, escreva que
 não deu.
@@ -638,7 +648,7 @@ deles e as posições dos robôs no fim de tudo.
 | `lib/alavancado.ts` | a conta alavancada do BTC: a série (Bitstamp até 09/2019, o perpétuo depois, `montarSerie`, e o financiamento estimado antes, `modeloDeFinanciamento`), os regimes (`regimeDoCiclo`, `regimeDaMedia`, `regimeSempre`, cada um com o passo de amanhã no fim), a liquidação da Binance (`precoDeLiquidacao`, `DEGRAUS_BTCUSDT`), a conta (`simularConta`: aporte antes da abertura, a ordem do fechamento na abertura, a compra parada, a limitada e o corte dentro da vela, a mínima contra a conta, o financiamento no fechamento), a grade (`gradeDeRegras`), a escolha de cada 1º de janeiro (`escolherPeloPassado`) e a cesta (`faixasDaCesta`, `rodarCesta`). **Puro e sem `node:`**: a medição e a página chamam as mesmas funções |
 | `lib/alavancadoTela.ts` | a aba Alavancada montada a cada visita: a agenda gravada (ou a escolha do ano novo, feita aqui com a grade, ~2,6 s), a conta refeita com as velas de hoje, a vela aberta por cima (`diaDeHoje`: o que JÁ executou dentro dela), a liquidação que cada subconta teria se a compra parada executar, e os eventos com o motivo. **Puro e sem `node:`** |
 | `lib/planoCiclo.ts` | o plano de 07/12 sobre o motor alavancado: a fração comprada na compra parada do ciclo, a escada na reserva (limitadas armadas no fechamento da maior alta, a partir da vela seguinte à entrada), a vendida na venda do ciclo, a guarda e o corte (`simularPlano`), as fases de 07/12 à noite (`acumulacaoDias`, a escada só nos primeiros dias depois da compra; `piso`, nenhuma compra com a liquidação acima da menor mínima desde a saída; `aporteAVista`, parte do aporte em BTC fora da conta, que sobrevive à liquidação; `FASES_DO_PLANO`), a hipótese da compra parada (`seComprarNaParada`) e a grade (`gradeDoPlano`). A liquidação é a mesma `precoDeLiquidacao`. **Puro e sem `node:`** |
-| `components/PlanoPanel.tsx` | o plano na aba Alavancada: a estratégia do ciclo de 2026 ao vivo (`EstrategiaAoVivo`, com `AlertaDaEstrategia` e a assinatura `useVelaPerp` de `components/velaPerpViva.ts`, a mesma do `VelaPerpAoVivo`), hoje, o dinheiro das contas, a liquidação de cada uma sobre o preço (`PrecoLiquidacao` com `rotulos`), a afirmação de 19/12/2018, a medição, as fases (`PlanoFases`) e as operações com o motivo |
+| `components/PlanoPanel.tsx` | o plano na aba Alavancada: a estratégia do ciclo de 2026 ao vivo (`EstrategiaAoVivo`, com `AlertaDaEstrategia`, a carteira do zero `CarteiraDoZero` e a assinatura `useVelaPerp` de `components/velaPerpViva.ts`, a mesma do `VelaPerpAoVivo`), hoje, o dinheiro das contas, a liquidação de cada uma sobre o preço (`PrecoLiquidacao` com `rotulos`), a afirmação de 19/12/2018, a medição, as fases (`PlanoFases`) e as operações com o motivo |
 | `lib/perpetuoBtc.ts` | a leitura do perpétuo BTCUSDT da Binance, sem chave: velas do negociado e da marcação e o financiamento somado por dia, mais a vela de hoje (`lerPerpetuoBtc`); o download inteiro e a página usam a mesma. **Puro e sem `node:`** |
 | `components/AlavancadaPanel.tsx`, `PrecoLiquidacao.tsx`, `VelaPerpAoVivo.tsx` | a aba: o que o robô faz hoje, o dinheiro desde 2017 (`CurvaCiclo`), os outros inícios, o DCA 3x com o preço contra a liquidação, as regras de cada ano, os ataques, as operações com o motivo e o que é real; e a vela de hoje ao vivo contra as ordens no livro |
 | `lib/pancadas.ts` | as PANCADAS de uma moeda (fechamento ≥ +50% em 7 dias): a forma (assimetria, agrupamento, a parte da alta que vem delas) e o teste de comprar depois, com o ataque por mês; e acumular à vista com a venda na pancada (`acumularAVista`: o aporte do mês a mercado, a venda decidida no fechamento da pancada na abertura seguinte, a recompra por limitada, em 12 aportes ou nunca, e `eventos` para o sorteio). `npm run testar-pancadas` trava os casos. **Puro e sem `node:`** |

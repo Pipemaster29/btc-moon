@@ -18,6 +18,7 @@ import { usd, usdMil } from "./AlavancadaPanel";
 import CurvaCiclo from "./CurvaCiclo";
 import PrecoLiquidacao from "./PrecoLiquidacao";
 import AlertaDaEstrategia from "./AlertaDaEstrategia";
+import CarteiraDoZero from "./CarteiraDoZero";
 
 const CARTAO = "rounded-xl border border-black/10 dark:border-white/10 p-5";
 const SUAVE = "text-black/55 dark:text-white/55";
@@ -70,6 +71,7 @@ export function EstrategiaAoVivo({ tela }: { tela: TelaAlavancada }) {
   const es = tela.plano.estrategia;
   const ci = tela.ciclo;
   const rec = es.contas[0];
+  const semEscadaPublicada = tela.plano.contas.find((c) => c.id === "semEscada");
   const parada = rec.amanha.noLivro.find((o) => o.tipo === "compra parada")?.preco ?? null;
   const comprou = es.contas.some((c) => c.hoje.some((o) => o.tipo === "abre" || o.tipo === "aumenta"));
   const preco = tela.hoje?.ultimo ?? null;
@@ -81,6 +83,13 @@ export function EstrategiaAoVivo({ tela }: { tela: TelaAlavancada }) {
         O plano com as datas <strong>aprendidas</strong>: em cada dia, a busca do topo e do fundo abre na média das durações dos ciclos que já tinham acontecido
         até ali, sem olhar o ciclo de agora. São três contas desde 12/2018 (US$ 10 mil e US$ 1 mil por mês), no mesmo motor e com a mesma liquidação da Binance
         do resto da aba.
+        {semEscadaPublicada && (
+          <>
+            {" "}
+            Por isso a sem escada daqui ({usdMil(rec.final)}) não é a da seção “O seu plano” ({usdMil(semEscadaPublicada.final)}): lá as datas são as da aba
+            Bitcoin, tiradas olhando os três ciclos depois de acontecerem; aqui, só as que se sabiam em cada dia.
+          </>
+        )}
       </p>
 
       <div className="mt-4 max-w-3xl space-y-2 text-sm text-black/75 dark:text-white/75">
@@ -106,6 +115,14 @@ export function EstrategiaAoVivo({ tela }: { tela: TelaAlavancada }) {
 
       <div className="mt-4">
         <AlertaDaEstrategia inicial={tela.hoje} nivel={rec.estado.fase === "comprado" ? null : parada} escorregada={0.002} />
+      </div>
+
+      <div className="mt-4">
+        <CarteiraDoZero zero={es.doZero} inicial={tela.hoje} />
+        <p className={`${NOTA} mt-2 max-w-3xl`}>
+          Começando hoje, a carteira fica em dólar até a compra parada: a vendida de 0,5x só abre no sinal de topo, e o deste ciclo foi em{" "}
+          {ci.ultimaVenda ? dia(ci.ultimaVenda.t) : "outubro de 2025"}. Quem entra agora não pega a queda; entra na compra.
+        </p>
       </div>
 
       <div className="mt-4 overflow-x-auto">

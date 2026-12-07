@@ -5,7 +5,7 @@
 import * as A from "../lib/alavancado";
 import type { DiaConta, PassoRegime } from "../lib/alavancado";
 import * as P from "../lib/planoCiclo";
-import { GRAU, lerAlerta } from "../lib/alertaEstrategia";
+import { GRAU, lerAlerta, patrimonioAoVivo } from "../lib/alertaEstrategia";
 
 let falhas = 0;
 function caso(nome: string, ok: boolean, detalhe = "") {
@@ -231,6 +231,18 @@ console.log("\nas fases: a acumulação, o piso do ciclo e o aporte à vista");
   caso("sem vela não diz perto", lerAlerta(100, null).estado === "longe" && lerAlerta(100, null).falta === null);
   caso("vela com NaN não diz executou", lerAlerta(100, { alta: NaN, ultimo: 99 }).estado === "longe");
   caso("os graus sobem", GRAU.longe < GRAU.perto && GRAU.perto < GRAU.executou);
+}
+{
+  // O patrimônio ao vivo da carteira do zero.
+  const fora = { agora: { qtd: 0, entrada: 0, caixa: 10_000 }, seComprar: { qtd: 0.36, preco: 50_000, patrimonio: 9_990 } };
+  caso("em dólar, o patrimônio é o caixa", patrimonioAoVivo(fora, 50_000, { alta: 49_000, ultimo: 48_000 })?.v === 10_000);
+  const c = patrimonioAoVivo(fora, 50_000, { alta: 50_100, ultimo: 51_000 })!;
+  caso("a máxima passou do nível: a conta é a da compra", c.comprou && perto(c.v, 9_990 + 0.36 * 1_000));
+  caso("sem nível, a compra não conta", !patrimonioAoVivo(fora, null, { alta: 99_999, ultimo: 99_999 })!.comprou);
+  const dentro = { agora: { qtd: 1, entrada: 50_000, caixa: 20_000 }, seComprar: null };
+  caso("comprado, marca pelo último negócio", patrimonioAoVivo(dentro, null, { alta: 52_000, ultimo: 51_000 })?.v === 21_000);
+  caso("comprado sem vela não inventa preço", patrimonioAoVivo(dentro, null, null) === null);
+  caso("sem conta, nulo", patrimonioAoVivo({ agora: null, seComprar: null }, 1, { alta: 2, ultimo: 2 }) === null);
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\ntodos os casos passaram");
