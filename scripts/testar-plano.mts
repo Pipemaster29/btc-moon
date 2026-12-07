@@ -159,5 +159,47 @@ console.log("\nas ordens de amanhã");
   caso("no urso, a compra parada de amanhã no livro", urso.amanha.noLivro.some((o) => o.tipo === "compra parada" && o.preco === 70_000));
 }
 
+console.log("\nas fases: a acumulação, o piso do ciclo e o aporte à vista");
+{
+  // A mesma queda de 10% do topo, no dia 3 (dentro de 5 dias da compra) e no dia 11 (fora).
+  const cedo = [50_000, 50_000, 60_000, 54_000, 54_000];
+  const tarde = [50_000, 50_000, ...Array(9).fill(60_000), 54_000, 54_000];
+  const degraus = (f: number[], acumulacaoDias: number | null) =>
+    P.simularPlano(serie(f), regime(f.length, 1), { ...P.PLANO_DO_PEDIDO, acumulacaoDias }, opc).operacoes.filter((o) => o.motivo.startsWith("escada")).length;
+  caso("dentro da acumulação, a escada compra", degraus(cedo, 5) === 1);
+  caso("fora dela, não", degraus(tarde, 5) === 0 && degraus(tarde, null) === 1, `${degraus(tarde, 5)} × ${degraus(tarde, null)}`);
+  const r = P.simularPlano(serie(tarde), regime(tarde.length, 1), { ...P.PLANO_DO_PEDIDO, acumulacaoDias: 5 }, opc);
+  caso("e os degraus somem do livro de amanhã", !r.amanha.noLivro.some((o) => o.tipo === "escada"));
+}
+{
+  // Compra a 10 mil (o fundo do ciclo, a mínima de antes, é 9.950), sobe a 100 mil, e um degrau de toda a reserva a 90 mil.
+  const f = [10_000, 10_000, 20_000, 40_000, 70_000, 100_000, 90_000, 90_000];
+  const regras: P.RegrasPlano = { ...P.PLANO_DO_PEDIDO, escada: [{ queda: 0.1, fracao: 1 }] };
+  const sem = P.simularPlano(serie(f), regime(f.length, 1), regras, opc);
+  const com = P.simularPlano(serie(f), regime(f.length, 1), { ...regras, piso: true }, opc);
+  const liq = (x: P.ResultadoPlano) => x.operacoes.filter((o) => o.motivo.startsWith("escada"))[0]?.liquidacao ?? NaN;
+  caso("sem o piso, o degrau leva a liquidação acima do fundo do ciclo", liq(sem) > 9_950, liq(sem).toFixed(0));
+  caso("com ele, o degrau encolhe até a liquidação ficar no fundo", perto(liq(com), 9_950, 1e-4) && com.estado.piso === 9_950, `${liq(com).toFixed(2)}, piso ${com.estado.piso}`);
+  caso("e compra menos", com.estado.qtd < sem.estado.qtd);
+}
+{
+  // Três meses parados a 50 mil, comprado do dia 1, acumulação de 5 dias, metade do aporte à vista.
+  const f = Array(70).fill(50_000);
+  const r = P.simularPlano(serie(f), regime(70, 1), { ...P.PLANO_DO_PEDIDO, acumulacaoDias: 5, aporteAVista: 0.5 }, opc);
+  caso("fora da acumulação, metade do aporte compra BTC à vista", perto(r.estado.aVista, (2 * 500 * (1 - P.TAXA_A_VISTA)) / 50_000), r.estado.aVista.toFixed(6));
+  caso("o à vista conta no patrimônio", perto(r.final, r.estado.patrimonio + r.estado.aVista * 50_000), `${r.final.toFixed(2)}`);
+  const ano = P.simularPlano(serie(f), regime(70, 1), { ...P.PLANO_DO_PEDIDO, acumulacaoDias: 365, aporteAVista: 0.5 }, opc);
+  caso("dentro da acumulação, o aporte inteiro vai para a conta", ano.estado.aVista === 0);
+  const urso = P.simularPlano(serie(f), regime(70, 99), { ...P.PLANO_DO_PEDIDO, acumulacaoDias: 365, aporteAVista: 0.5 }, opc);
+  caso("fora da comprada também (no urso)", urso.estado.aVista > 0);
+}
+{
+  // Liquidação: comprado a 50 mil e um tombo de 60% na mesma vela; o à vista sobrevive.
+  const f = [...Array(40).fill(50_000), 20_000, 20_000];
+  const r = P.simularPlano(serie(f), regime(f.length, 1), { ...P.PLANO_DO_PEDIDO, acumulacaoDias: 5, aporteAVista: 1 }, opc);
+  caso("a conta é liquidada", r.liquidacoes === 1);
+  caso("e o BTC à vista fica", r.estado.aVista > 0 && perto(r.final, r.estado.patrimonio + r.estado.aVista * 20_000), `${r.estado.aVista.toFixed(6)} BTC`);
+}
+
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\ntodos os casos passaram");
 if (falhas) process.exit(1);

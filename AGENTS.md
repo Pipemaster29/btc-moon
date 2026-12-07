@@ -341,6 +341,35 @@ no código, com número:
   ela teria), as contas e a liquidação de cada uma sobre o preço.
   `npm run medir-plano` e `npm run testar-plano`.
 
+- **Anos de acumular e anos de esperar: o ano inteiro não salva, o piso não
+  segura o financiamento, o à vista sobe a liquidação — e a HBAR vendida na
+  pancada ganha de segurar a HBAR sem ganhar do sorteio (07/12, à noite), a
+  pedido: "anos de acumulação e anos de não fazer nada só deixar o dinheiro lá
+  [...] 500 para margem e outros 500 spot" e "a Hbar [...] vender depois de uma
+  subida absurda".** A liquidação de 2020 foi da RESERVA, que crescia com o
+  lucro de 2019: 13 degraus de US$ 3.666 a US$ 11.628 levaram a liquidação de
+  US$ 1.778 a US$ 3.750, o financiamento a US$ 3.848, e a marcação de 13/03/2020
+  desceu a US$ 3.802 (a negociada, US$ 3.622); sem a escada ela estava em
+  US$ 244. Três peças em `RegrasPlano`, nas 8 colunas do corte: a escada só no
+  1º ano (`acumulacaoDias`) liquida nas mesmas 6 (os degraus caros vieram do dia
+  149 em diante); só nos primeiros 30 a 120 dias, nenhuma, e ganha de sem escada
+  nas 8 — mas com 150 dias liquidam 2, passa a 5% numa coluna e o corte foi
+  visto em dois ciclos: escolha olhando. O piso do ciclo (`piso`: nenhuma compra
+  deixa a liquidação acima da menor mínima desde a saída) salva 12/2018
+  (US$ 3,87 mi) e liquida em 4, porque o financiamento sobe a liquidação depois
+  da última compra. Metade do aporte à vista (`aporteAVista`) liquida em 8 de 8
+  sem o piso e rende menos em todas com ele: o que abaixa a liquidação é o
+  dinheiro NA conta. Nunca liquidados: as 6 versões com o corte e o plano sem a
+  escada, que ganha da escada com corte em 6 de 8. A HBAR (`acumularAVista`,
+  US$ 500 por mês, regra escrita antes): vender tudo na pancada e recomprar no
+  preço de antes da subida faz 1,86x o segurar desde 10/2019 e 2,43x desde 2022,
+  mas no sorteio (dias quaisquer, recompra na distância real das pancadas) a HBAR
+  fica no percentil 59, e nas 30 moedas a regra passa da mediana em 13 desde o
+  1º mês e em 17 desde 2022; o BTC com o mesmo dinheiro faz US$ 86,1 mil contra
+  62,7 e ganha em 25 de 30; a cauda é ZEC 0,08x e BNB 0,16x. O ganho é ter menos
+  altcoin. `npm run medir-plano`, `npm run testar-plano`, `npm run
+  testar-pancadas` e `npx tsx scripts/estudar-moeda.mts HBAR`.
+
 Se você for propor algo novo, meça primeiro. Se não der para medir, escreva que
 não deu.
 
@@ -589,12 +618,12 @@ deles e as posições dos robôs no fim de tudo.
 | `lib/vixBtc.ts`, `components/VixPanel.tsx` | a regra do VIX no BTC: o casamento com o VIX da VÉSPERA (`casarVix`), a regra (`simularVix`, que aceita o estado de hoje para o futuro), as réguas (segurar e mistura fixa de mesma exposição), o placebo (`deslocarVix`) e o bootstrap em blocos dos pares (`caminhosFuturos`, com semente). **Puro e sem `node:`**; o painel fica na aba Bitcoin e lê `data/vix-medicao.json` |
 | `lib/alavancado.ts` | a conta alavancada do BTC: a série (Bitstamp até 09/2019, o perpétuo depois, `montarSerie`, e o financiamento estimado antes, `modeloDeFinanciamento`), os regimes (`regimeDoCiclo`, `regimeDaMedia`, `regimeSempre`, cada um com o passo de amanhã no fim), a liquidação da Binance (`precoDeLiquidacao`, `DEGRAUS_BTCUSDT`), a conta (`simularConta`: aporte antes da abertura, a ordem do fechamento na abertura, a compra parada, a limitada e o corte dentro da vela, a mínima contra a conta, o financiamento no fechamento), a grade (`gradeDeRegras`), a escolha de cada 1º de janeiro (`escolherPeloPassado`) e a cesta (`faixasDaCesta`, `rodarCesta`). **Puro e sem `node:`**: a medição e a página chamam as mesmas funções |
 | `lib/alavancadoTela.ts` | a aba Alavancada montada a cada visita: a agenda gravada (ou a escolha do ano novo, feita aqui com a grade, ~2,6 s), a conta refeita com as velas de hoje, a vela aberta por cima (`diaDeHoje`: o que JÁ executou dentro dela), a liquidação que cada subconta teria se a compra parada executar, e os eventos com o motivo. **Puro e sem `node:`** |
-| `lib/planoCiclo.ts` | o plano de 07/12 sobre o motor alavancado: a fração comprada na compra parada do ciclo, a escada na reserva (limitadas armadas no fechamento da maior alta, a partir da vela seguinte à entrada), a vendida na venda do ciclo, a guarda e o corte (`simularPlano`), a hipótese da compra parada (`seComprarNaParada`) e a grade (`gradeDoPlano`). A liquidação é a mesma `precoDeLiquidacao`. **Puro e sem `node:`** |
-| `components/PlanoPanel.tsx` | o plano na aba Alavancada: hoje, o dinheiro das contas, a liquidação de cada uma sobre o preço (`PrecoLiquidacao` com `rotulos`), a afirmação de 19/12/2018, a medição e as operações com o motivo |
+| `lib/planoCiclo.ts` | o plano de 07/12 sobre o motor alavancado: a fração comprada na compra parada do ciclo, a escada na reserva (limitadas armadas no fechamento da maior alta, a partir da vela seguinte à entrada), a vendida na venda do ciclo, a guarda e o corte (`simularPlano`), as fases de 07/12 à noite (`acumulacaoDias`, a escada só nos primeiros dias depois da compra; `piso`, nenhuma compra com a liquidação acima da menor mínima desde a saída; `aporteAVista`, parte do aporte em BTC fora da conta, que sobrevive à liquidação; `FASES_DO_PLANO`), a hipótese da compra parada (`seComprarNaParada`) e a grade (`gradeDoPlano`). A liquidação é a mesma `precoDeLiquidacao`. **Puro e sem `node:`** |
+| `components/PlanoPanel.tsx` | o plano na aba Alavancada: hoje, o dinheiro das contas, a liquidação de cada uma sobre o preço (`PrecoLiquidacao` com `rotulos`), a afirmação de 19/12/2018, a medição, as fases (`PlanoFases`) e as operações com o motivo |
 | `lib/perpetuoBtc.ts` | a leitura do perpétuo BTCUSDT da Binance, sem chave: velas do negociado e da marcação e o financiamento somado por dia, mais a vela de hoje (`lerPerpetuoBtc`); o download inteiro e a página usam a mesma. **Puro e sem `node:`** |
 | `components/AlavancadaPanel.tsx`, `PrecoLiquidacao.tsx`, `VelaPerpAoVivo.tsx` | a aba: o que o robô faz hoje, o dinheiro desde 2017 (`CurvaCiclo`), os outros inícios, o DCA 3x com o preço contra a liquidação, as regras de cada ano, os ataques, as operações com o motivo e o que é real; e a vela de hoje ao vivo contra as ordens no livro |
-| `lib/pancadas.ts` | as PANCADAS de uma moeda (fechamento ≥ +50% em 7 dias): a forma (assimetria, agrupamento, a parte da alta que vem delas) e o teste de comprar depois, com o ataque por mês. **Puro e sem `node:`** |
-| `scripts/estudar-moeda.mts`, `components/EstudoMoedaPanel.tsx` | o estudo de uma moeda no ciclo do BTC (`npx tsx scripts/estudar-moeda.mts HBAR` → `data/estudo-hbar.json`) e o painel dele na aba Bitcoin, com o livro de ordens da moeda nas datas do BTC |
+| `lib/pancadas.ts` | as PANCADAS de uma moeda (fechamento ≥ +50% em 7 dias): a forma (assimetria, agrupamento, a parte da alta que vem delas) e o teste de comprar depois, com o ataque por mês; e acumular à vista com a venda na pancada (`acumularAVista`: o aporte do mês a mercado, a venda decidida no fechamento da pancada na abertura seguinte, a recompra por limitada, em 12 aportes ou nunca, e `eventos` para o sorteio). `npm run testar-pancadas` trava os casos. **Puro e sem `node:`** |
+| `scripts/estudar-moeda.mts`, `components/EstudoMoedaPanel.tsx` | o estudo de uma moeda no ciclo do BTC (`npx tsx scripts/estudar-moeda.mts HBAR` → `data/estudo-hbar.json`) e o painel dele na aba Bitcoin, com o livro de ordens da moeda nas datas do BTC e a venda na pancada (`VendaNaPancada`) |
 | `lib/overview.ts` | junta tudo numa linha por moeda |
 | `app/api/vivo/route.ts` | preço, 24h e financiamento de todas as moedas, em duas requisições |
 | `components/vivo.ts` | a assinatura única da página: WebSocket da Binance para preço, essa rota para financiamento e como reserva |
@@ -653,11 +682,11 @@ vesting, estudos) ficam no `main`: a página os lê do disco do build.
 | `data/btc-cdd-diario.json` | o CDD do Bitcoin dia a dia desde a gênese, `[t, cdd, vdd, preço]`, dos arquivos diários públicos da Blockchair (um TSV por dia, `cdd_total` de cada bloco; o preço é `output_total_usd ÷ output_total`). É de onde sai o CVDD; a página lê ao vivo, por cima, até 14 dias que faltem. Fica no `main` | `npm run baixar-cdd` (~15 min na primeira vez; o cache em `.cache/cdd/` retoma) |
 | `data/btc-financiamento-diario.json` | o financiamento do BTCUSDT somado por dia, desde 09/2019, e a suposição de antes (`antes`): é o que a vendida do ciclo cobra na página. Dia depois da gravação conta zero, que nunca favorece a vendida. Fica no `main` | `npm run medir-ciclo` |
 | `data/ciclo-altcoins.json` | 30 altcoins (a HBAR desde 26/11) nas datas do ciclo do BTC: a distância do extremo de cada uma ao do BTC e a carteira do BTC aplicada a ela. Fica no `main` | `npx tsx scripts/ciclo-altcoins.mts` |
-| `data/estudo-hbar.json` | o estudo da HBAR: pancadas, comparação com o BTC e as outras 29, o teste de comprar depois da pancada, o caminho depois do fundo de 2022 e as ordens nas datas do BTC. Fica no `main` | `npx tsx scripts/estudar-moeda.mts HBAR` |
+| `data/estudo-hbar.json` | o estudo da HBAR: pancadas, comparação com o BTC e as outras 29, o teste de comprar depois da pancada, o caminho depois do fundo de 2022, as ordens nas datas do BTC e a venda na pancada (`vendaNaPancada`: a grade de 12 regras na HBAR desde o 1º mês e desde 2022, contra o segurar e o BTC, e nas 30 moedas contra 100 sorteios). Fica no `main` | `npx tsx scripts/estudar-moeda.mts HBAR` |
 | `data/vix-medicao.json` | a regra do VIX: o passado (desde 2014, desde a 1ª compra e as metades), as ordens, as curvas semanais, a grade, o placebo e os dois futuros. Fica no `main` | `npm run medir-vix` |
 | `data/btc-perpetuo-diario.json` | o perpétuo BTCUSDT da Binance por dia desde 09/2019, `[t, abre, alta, baixa, fecha, baixaMarcacao, altaMarcacao, financiamento]`; a página completa por cima os dias que faltam até ontem e lê a vela de hoje. Fica no `main` | `npm run baixar-perpetuo-btc` |
 | `data/alavancado-medicao.json` | a conta alavancada: a agenda de cada robô (`publicados[].faixas`, a regra de cada subconta em cada ano), os rankings de cada 1º de janeiro, os seis inícios, o DCA 3x, os ataques e os tetos de queda. A página refaz a conta com a agenda; sem o ano corrente nela, escolhe ela mesma. Fica no `main` | `npm run medir-alavancado` |
-| `data/plano-medicao.json` | o plano de 07/12: as quatro contas (como escrito, com corte, sem escada, sem vendida) e o à vista em dois inícios e duas agendas, a afirmação de 19/12/2018, a posição na grade de 256 e o corte em cada combinação e ataque. A página refaz o plano a cada montagem; a medição só alimenta o que foi medido. Fica no `main` | `npm run medir-plano` |
+| `data/plano-medicao.json` | o plano de 07/12: as quatro contas (como escrito, com corte, sem escada, sem vendida) e o à vista em dois inícios e duas agendas, a afirmação de 19/12/2018, a posição na grade de 256, o corte em cada combinação e ataque e as fases (`fases`: as variantes, a janela de acumulação de 30 dias a sempre com e sem o piso, a fração à vista, a escada de 2019, a vela de 2020 e os degraus de cada ciclo). A página refaz o plano a cada montagem; a medição só alimenta o que foi medido. Fica no `main` | `npm run medir-plano` |
 | `data/garimpo.json` | o que o universo da Binance devolveu | `npm run garimpar` |
 | `data/fluxo-binance-AAAA-MM.jsonl` | o que entrou e saiu da carteira quente da Binance, por moeda com perpétuo, **em duas portas**: `cmp`/`vnd` pelo executor de swap (varejo comprando/vendendo na DEX) e `dep`/`saq` direto (depósito/saque). Janelas cortadas na meia-noite UTC, cada uma com falhas, lacuna e a contraparte dominante. **Só existe para frente**: o nó guarda ~100 h | `npm run fluxo-binance` |
 | `data/fluxo-binance.json` | o último bloco lido, a identificação de cada token (perpétuo e preço conferidos, última passagem) e a memória das em vista já anunciadas. **É daqui que sai o conjunto em vista** | idem |

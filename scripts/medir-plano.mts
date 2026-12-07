@@ -176,6 +176,64 @@ const plato = [null, 0.1, 0.15, 0.2, 0.25, 0.3].flatMap((corte) =>
   }),
 );
 
+// 5. As fases (07/12 à noite): a acumulação só no 1º ano, o piso do ciclo e o aporte à vista.
+const celula = (x: P.ResultadoPlano) => {
+  const p = A.pertoDaLiquidacao(x.curva);
+  return { final: Math.round(x.final), liquidacoes: x.liquidacoes, perto: p ? p.distancia : null };
+};
+const nasColunas = (regras: P.RegrasPlano) => COLUNAS.map((c) => celula(P.simularPlano(serie, regimes[c.agenda], regras, { inicio: c.inicio, custos: c.custos })));
+const mi = (cs: { final: number; liquidacoes: number }[]) => cs.map((c) => `${(c.final / 1e6).toFixed(2)}${c.liquidacoes ? `✕${c.liquidacoes}` : ""}`).join(" · ");
+console.log("\nas fases:");
+const variantes = P.FASES_DO_PLANO.flatMap((f) =>
+  [false, true].map((corte) => {
+    const regras = corte ? { ...f.regras, corte: 0.2 } : f.regras;
+    const colunas = nasColunas(regras);
+    console.log(`  ${(f.nome + (corte ? " + corte" : "")).padEnd(50)} ${mi(colunas)}`);
+    return { id: f.id, nome: f.nome, corte, regras, colunas };
+  }),
+);
+const janela = [30, 60, 90, 120, 150, 180, 365, 545, 730, null].flatMap((dias) =>
+  [false, true].map((piso) => {
+    const colunas = nasColunas({ ...P.PLANO_DO_PEDIDO, acumulacaoDias: dias, piso });
+    console.log(`  acumulação ${String(dias ?? "sempre").padEnd(6)} piso ${piso ? "sim" : "não"}  ${mi(colunas)}`);
+    return { dias, piso, colunas };
+  }),
+);
+const aVistaFases = [0, 0.25, 0.5, 0.75, 1].map((fracao) => {
+  const colunas = nasColunas({ ...P.PLANO_DO_PEDIDO, acumulacaoDias: P.ACUMULACAO_DO_PEDIDO, piso: true, aporteAVista: fracao });
+  console.log(`  à vista ${fracao}  ${mi(colunas)}`);
+  return { fracao, colunas };
+});
+const x18 = P.simularPlano(serie, regimes.publicada, P.PLANO_DO_PEDIDO, { inicio: I18 });
+const liq18 = x18.operacoes.find((o) => o.tipo === "liquidada")!;
+const escada2019 = x18.operacoes
+  .filter((o) => o.t < liq18.t && o.tipo === "aumenta")
+  .map((o) => ({ t: o.t, preco: Math.round(o.preco), margem: Math.round((o.qtd * o.preco) / P.PLANO_DO_PEDIDO.alavancagem), liquidacao: Math.round(o.liquidacao) }));
+const dLiq = serie.find((d) => d.t === liq18.t)!;
+const vela2020 = { t: dLiq.t, baixa: Math.round(dLiq.baixa), baixaMarcacao: Math.round(dLiq.baixaLiq), liquidacao: Math.round(liq18.preco) };
+const M12 = Date.UTC(2020, 2, 12) / 1000;
+const semEscada2020 = Math.round(P.simularPlano(serie, regimes.publicada, { ...P.PLANO_DO_PEDIDO, escada: [] }, { inicio: I18 }).curva.find((c) => c.t === M12)!.liquidacao);
+const regrasPiso = P.FASES_DO_PLANO.find((f) => f.id === "piso")!.regras;
+const piso2020 = COLUNAS.map((c) => {
+  // O piso da comprada de 12/2018 em diante: a liquidação da véspera do tombo, antes de ele levar a conta.
+  const x = P.simularPlano(serie.filter((d) => d.t <= M12 - 86_400), regimes[c.agenda], regrasPiso, { inicio: c.inicio, custos: c.custos });
+  const inteiro = P.simularPlano(serie, regimes[c.agenda], regrasPiso, { inicio: c.inicio, custos: c.custos });
+  return { coluna: c.nome, piso: Math.round(x.estado.piso), liquidacao: Math.round(x.estado.liquidacao), liquidada: inteiro.operacoes.some((o) => o.tipo === "liquidada" && o.t >= M12 && o.t <= M12 + 2 * 86_400) };
+});
+console.log(`  a escada de 2019: ${escada2019.length} degraus, a liquidação de ${usd(escada2019[0].liquidacao)} a ${usd(escada2019.at(-1)!.liquidacao)}; a vela de ${iso(vela2020.t)}: mínima ${usd(vela2020.baixa)}, marcação ${usd(vela2020.baixaMarcacao)}, liquidação ${usd(vela2020.liquidacao)}; sem a escada ${usd(semEscada2020)}`);
+for (const p of piso2020) console.log(`  piso, ${p.coluna}: fundo ${usd(p.piso)}, liquidação em 11/03/2020 ${usd(p.liquidacao)}${p.liquidada ? " — liquidada no tombo" : ""}`);
+// Cada degrau da escada nos dois ciclos, contado da compra do fundo: o plano com corte, que não é liquidado e vê os dois.
+const comCorte18 = P.simularPlano(serie, regimes.publicada, { ...P.PLANO_DO_PEDIDO, corte: 0.2 }, { inicio: I18 });
+const comprasDoFundo = comCorte18.operacoes.filter((o) => o.tipo === "abre" && o.qtd > 0);
+const degraus = comCorte18.operacoes
+  .filter((o) => o.tipo === "aumenta" && o.motivo.startsWith("escada"))
+  .map((o) => {
+    const c = comprasDoFundo.filter((k) => k.t <= o.t).at(-1)!;
+    return { t: o.t, preco: Math.round(o.preco), dias: Math.round((o.t - c.t) / 86_400), compra: c.t };
+  });
+console.log(`  degraus: ${degraus.map((d) => `${iso(d.t)} (${d.dias} d)`).join(", ")}`);
+const fases: P.MedicaoFases = { variantes, janela, aVista: aVistaFases, escada2019, vela2020, semEscada2020, piso2020, degraus };
+
 const saida: P.MedicaoPlano = {
   geradoEm: new Date().toISOString(),
   ate: fim,
@@ -191,6 +249,7 @@ const saida: P.MedicaoPlano = {
   grades,
   colunasDoPlato: COLUNAS.map((c) => c.nome),
   plato,
+  fases,
 };
 writeFileSync("data/plano-medicao.json", JSON.stringify(saida));
 console.log(`\ngravado data/plano-medicao.json (${(JSON.stringify(saida).length / 1024).toFixed(0)} KB)`);

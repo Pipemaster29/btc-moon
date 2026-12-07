@@ -73,7 +73,32 @@ export interface RegrasPlano {
   corte?: number | null;
   /** Até onde o corte devolve a liquidação, fração do PREÇO (padrão `VOLTA_DO_CORTE`). */
   volta?: number;
+  /**
+   * A escada só nos primeiros N dias da comprada — "o ano do 364 em diante seria
+   * o ano de acumulação", e nos outros "não fazer nada, só deixar o dinheiro lá
+   * para diminuir o preço de liquidação". Nulo: a escada vale a comprada inteira.
+   */
+  acumulacaoDias?: number | null;
+  /**
+   * O piso do ciclo: nenhuma compra deixa a liquidação acima da menor mínima
+   * desde que a comprada saiu (o fundo do urso) — "o preço médio não poderia
+   * subir suficiente para ser liquidado numa correção". A ordem encolhe até
+   * caber, como na guarda. Na vendida, a liquidação fica acima da maior máxima
+   * da comprada.
+   */
+  piso?: boolean;
+  /**
+   * Fora da acumulação, esta fração do aporte do mês compra BTC À VISTA, fora da
+   * conta, e fica guardada — "os 1k dos outros anos 500 para margem e outros 500
+   * spot". O à vista não é margem: não baixa a liquidação e não é liquidado.
+   */
+  aporteAVista?: number;
 }
+
+/** A janela de acumulação do pedido: um ano depois da compra do fundo. */
+export const ACUMULACAO_DO_PEDIDO = 365;
+/** A taxa da compra à vista, a mesma do à vista da conta alavancada (`dcaAVista`). */
+export const TAXA_A_VISTA = 0.001;
 
 /** Até onde o corte devolve a liquidação: 50% abaixo do preço (acima, na vendida). Escolhido antes de medir, como os 20%. */
 export const VOLTA_DO_CORTE = 0.5;
@@ -110,6 +135,12 @@ export interface EstadoPlano {
   base: number;
   /** Os índices dos degraus que já executaram desde o topo. */
   feitos: number[];
+  /** O dia em que a comprada abriu (NaN fora dela). */
+  compradoDesde: number;
+  /** O piso do ciclo da posição de agora (NaN sem `piso` ou sem posição). */
+  piso: number;
+  /** O BTC guardado à vista, fora da conta. */
+  aVista: number;
 }
 
 export interface OrdemPlano {
@@ -165,6 +196,16 @@ export function simularPlano(
   let barrados = 0;
   let cortes = 0;
   let aportado = 0;
+  let compradoDesde = NaN;
+  // O fundo e o topo do ciclo, lidos só com o passado: a menor mínima desde que a
+  // comprada saiu (começa na do ano antes do início) e a maior máxima desde que ela entrou.
+  let minimaDesdeSaida = Infinity;
+  for (const d of serie) if (d.t >= opcoes.inicio - 365 * DIA && d.t < opcoes.inicio) minimaDesdeSaida = Math.min(minimaDesdeSaida, d.baixa);
+  let maximaDesdeCompra = -Infinity;
+  // O limite que a liquidação não passa na posição de agora (NaN: sem limite).
+  let limite = NaN;
+  let aVista = 0;
+  const naAcumulacao = (t: number) => fase === "comprado" && (regras.acumulacaoDias == null || t - compradoDesde < regras.acumulacaoDias * DIA);
   const pago = { financiamento: 0, taxas: 0 };
   const curva: A.PontoConta[] = [];
   const operacoes: A.Operacao[] = [];
@@ -211,29 +252,32 @@ export function simularPlano(
     pago.taxas += Math.abs(r.dq) * p * taxa;
     return r.dq;
   };
-  // A liquidação depois de levar a posição a `alvoQtd` fica a pelo menos `distancia` do preço?
-  const cabe = (alvoQtd: number, p: number, taxa: number, distancia: number | null) => {
-    if (distancia === null || alvoQtd === 0) return true;
+  // A liquidação depois de levar a posição a `alvoQtd` fica a pelo menos `distancia`
+  // do preço, e aquém do `teto` (o piso do ciclo: abaixo dele na comprada, acima na vendida)?
+  const cabe = (alvoQtd: number, p: number, taxa: number, distancia: number | null, teto = NaN) => {
+    if (alvoQtd === 0 || (distancia === null && !Number.isFinite(teto))) return true;
     const r = depois(alvoQtd, p, taxa);
     const l = A.precoDeLiquidacao(r.q, r.e, r.cx, degraus);
     if (!Number.isFinite(l)) return true;
-    return alvoQtd > 0 ? l <= (1 - distancia) * p : l >= (1 + distancia) * p;
+    if (alvoQtd > 0) return (distancia === null || l <= (1 - distancia) * p) && (!Number.isFinite(teto) || l <= teto);
+    return (distancia === null || l >= (1 + distancia) * p) && (!Number.isFinite(teto) || l >= teto);
   };
   // O maior alvo entre `de` e `alvoQtd` que cabe (busca binária: a liquidação anda com o tamanho).
-  const oMaiorQueCabe = (de: number, alvoQtd: number, p: number, taxa: number, distancia: number | null) => {
-    if (cabe(alvoQtd, p, taxa, distancia)) return alvoQtd;
-    if (!cabe(de, p, taxa, distancia)) return de;
+  const oMaiorQueCabe = (de: number, alvoQtd: number, p: number, taxa: number, distancia: number | null, teto = NaN) => {
+    if (cabe(alvoQtd, p, taxa, distancia, teto)) return alvoQtd;
+    if (!cabe(de, p, taxa, distancia, teto)) return de;
     let lo = de;
     let hi = alvoQtd;
     for (let k = 0; k < 40; k++) {
       const m = (lo + hi) / 2;
-      if (cabe(m, p, taxa, distancia)) lo = m;
+      if (cabe(m, p, taxa, distancia, teto)) lo = m;
       else hi = m;
     }
     return lo;
   };
-  // O maior alvo, entre a posição de agora (zero, se muda de lado) e o pedido, que cabe na guarda.
-  const naGuarda = (alvoQtd: number, p: number, taxa: number) => oMaiorQueCabe(Math.sign(qtd) === Math.sign(alvoQtd) ? qtd : 0, alvoQtd, p, taxa, regras.guarda);
+  // O maior alvo, entre a posição de agora (zero, se muda de lado) e o pedido, que cabe na guarda e no piso.
+  const naGuarda = (alvoQtd: number, p: number, taxa: number) =>
+    oMaiorQueCabe(Math.sign(qtd) === Math.sign(alvoQtd) ? qtd : 0, alvoQtd, p, taxa, regras.guarda, regras.piso ? limite : NaN);
   // O nível da ordem parada do corte: a `corte` da liquidação, do lado do preço.
   const nivelDoCorte = () => {
     if (!regras.corte || qtd === 0) return NaN;
@@ -248,33 +292,44 @@ export function simularPlano(
   const livre = (p: number) => Math.max(0, patrimonio(p) - (Math.abs(qtd) * p) / alav);
 
   // Vai à comprada do plano ao preço `p` (já com a escorregada): fecha a vendida se houver.
-  const comprar = (t: number, p: number, motivo: string, onde: A.Operacao["onde"]) => {
+  // O piso é o fundo do ciclo até a abertura do dia da compra: a mínima do próprio
+  // dia pode ter vindo depois dela.
+  const comprar = (d: A.DiaConta, p: number, motivo: string, onde: A.Operacao["onde"]) => {
     const pl = patrimonio(p);
     if (!(pl > 0)) return;
     const antes = qtd;
+    limite = Math.min(minimaDesdeSaida, d.abre);
     const alvo = naGuarda((regras.fracaoCompra * alav * pl) / p, p, c.taxaMercado);
     const dq = negociar(alvo, p, c.taxaMercado);
-    if (dq !== 0) registrar(t, antes > 0 ? "aumenta" : "abre", dq, p, motivo, onde);
+    if (dq !== 0) registrar(d.t, antes > 0 ? "aumenta" : "abre", dq, p, motivo, onde);
     fase = qtd > 0 ? "comprado" : "fora";
+    if (fase === "comprado") {
+      compradoDesde = d.t;
+      maximaDesdeCompra = Math.max(d.abre, p);
+    } else limite = NaN;
     reserva = livre(p);
     topo = p;
     feitos = new Set();
     armada = false;
   };
-  // Vende tudo e abre a vendida do plano, na abertura.
+  // Vende tudo e abre a vendida do plano, na abertura. O teto da vendida é a maior máxima da comprada.
   const venderTudo = (d: A.DiaConta, motivo: string) => {
     const pl = patrimonio(d.abre);
     const alvoN = -regras.vendida * Math.max(pl, 0);
     const valor = Math.abs(alvoN - qtd * d.abre);
     const p = d.abre * (1 - escorregada(c.escorregadaMercado, valor));
+    limite = Math.max(maximaDesdeCompra, d.abre);
     const alvo = naGuarda(alvoN / p, p, c.taxaMercado);
     const dq = negociar(alvo, p, c.taxaMercado);
     if (dq !== 0) registrar(d.t, qtd === 0 ? "fecha" : "abre", dq, p, motivo, "abertura");
     fase = qtd < 0 ? "vendido" : "fora";
+    if (fase !== "vendido") limite = NaN;
     reserva = livre(p);
     topo = NaN;
     feitos = new Set();
     armada = false;
+    compradoDesde = NaN;
+    minimaDesdeSaida = d.abre;
   };
 
   for (let i = 0; i < serie.length; i++) {
@@ -286,20 +341,26 @@ export function simularPlano(
     // Sem venda, a comprada fica para sempre; o regime só decide a primeira compra (e a de depois de uma liquidação).
     const alta = reg.alta || (!regras.vende && fase === "comprado");
 
-    // 1. O dinheiro do mês, antes da abertura: vai para a reserva.
+    // 1. O dinheiro do mês, antes da abertura: vai para a reserva — fora da
+    // acumulação, a parte `aporteAVista` compra BTC à vista na abertura.
     let aporte = 0;
     if (iUltimo < 0) aporte = capital;
     else if (viradaDoMes) aporte = aporteMensal;
-    caixa += aporte;
+    const paraAVista = iUltimo >= 0 && !naAcumulacao(d.t) ? aporte * (regras.aporteAVista ?? 0) : 0;
+    if (paraAVista > 0) {
+      aVista += (paraAVista * (1 - TAXA_A_VISTA)) / d.abre;
+      pago.taxas += paraAVista * TAXA_A_VISTA;
+    }
+    caixa += aporte - paraAVista;
     aportado += aporte;
-    reserva += aporte;
+    reserva += aporte - paraAVista;
 
     // 2. Na abertura: o que o fechamento de ontem decidiu.
     if (alta && fase !== "comprado") {
       const pl = patrimonio(d.abre);
       const valor = Math.abs(regras.fracaoCompra * alav * pl - qtd * d.abre);
       comprar(
-        d.t,
+        d,
         d.abre * (1 + escorregada(c.escorregadaMercado, valor)),
         fase === "vendido"
           ? `o regime virou de alta: fecha a vendida e compra ${pct(regras.fracaoCompra)} do patrimônio a ${vezes(alav)}`
@@ -321,7 +382,7 @@ export function simularPlano(
       const valor = regras.fracaoCompra * alav * Math.max(patrimonio(nivel), 0);
       const p = Math.min(d.alta, nivel * (1 + escorregada(c.escorregadaParada, valor)));
       comprar(
-        d.t,
+        d,
         p,
         `compra parada do ciclo a ${usd(reg.parada)} alcançada: fundo confirmado, ${fase === "vendido" ? "fecha a vendida e " : ""}compra ${pct(regras.fracaoCompra)} do patrimônio a ${vezes(alav)}`,
         "vela",
@@ -331,7 +392,7 @@ export function simularPlano(
     // Depois o que a vela alcança descendo (ou subindo, na vendida), do primeiro
     // nível ao último: os degraus da escada e o corte.
     for (let passo = 0; passo < 40; passo++) {
-      const degrau = fase === "comprado" && armada ? escada.find((e) => !feitos.has(e.j)) : undefined;
+      const degrau = fase === "comprado" && armada && naAcumulacao(d.t) ? escada.find((e) => !feitos.has(e.j)) : undefined;
       const nivelDegrau = degrau ? topo * (1 - degrau.queda) : NaN;
       const alcancaDegrau = degrau !== undefined && d.baixa <= nivelDegrau * (1 - c.toqueLimitada);
       const nc = nivelDoCorte();
@@ -386,6 +447,9 @@ export function simularPlano(
       topo = NaN;
       feitos = new Set();
       armada = false;
+      compradoDesde = NaN;
+      limite = NaN;
+      minimaDesdeSaida = Infinity;
       operacoes.push({ t: d.t, tipo: "liquidada", qtd: dq, preco: pl, nocional: 0, patrimonio: 0, liquidacao: NaN, motivo: `o preço de marcação chegou à liquidação, ${usd(pl)}: a corretora leva a conta inteira`, onde: "vela" });
     }
 
@@ -407,7 +471,11 @@ export function simularPlano(
       }
     }
 
-    curva.push({ t: d.t, patrimonio: patrimonio(d.fecha), aporte, nocional: Math.abs(qtd) * d.fecha, lado: Math.sign(qtd), liquidacao: liq(), fecha: d.fecha, folga });
+    // O fundo e o topo do ciclo andam com o dia que fechou.
+    if (fase === "comprado") maximaDesdeCompra = Math.max(maximaDesdeCompra, d.alta);
+    else minimaDesdeSaida = Math.min(minimaDesdeSaida, d.baixa);
+
+    curva.push({ t: d.t, patrimonio: patrimonio(d.fecha) + aVista * d.fecha, aporte, nocional: Math.abs(qtd) * d.fecha, lado: Math.sign(qtd), liquidacao: liq(), fecha: d.fecha, folga });
     iUltimo = i;
   }
 
@@ -427,7 +495,7 @@ export function simularPlano(
         preco: regAmanha.parada,
         texto: `o ciclo confirma o fundo: ${fase === "vendido" ? "fecha a vendida e " : ""}compra ${pct(regras.fracaoCompra)} do patrimônio a ${vezes(alav)}`,
       });
-    if (fase === "comprado" && armada)
+    if (fase === "comprado" && armada && naAcumulacao(ult.t + DIA))
       for (const e of escada) {
         if (feitos.has(e.j)) continue;
         amanha.noLivro.push({ tipo: "escada", preco: topo * (1 - e.queda), texto: `−${pct(e.queda)} do topo: põe ${pct(e.fracao)} da reserva armada (${usd(Math.min(e.fracao * base, reserva))}) a ${vezes(alav)}` });
@@ -463,6 +531,9 @@ export function simularPlano(
       topo,
       base,
       feitos: [...feitos],
+      compradoDesde,
+      piso: limite,
+      aVista,
     },
     amanha,
   };
@@ -517,11 +588,26 @@ export function nomeDoPlano(r: RegrasPlano): string {
   const guarda = r.guarda === null ? "sem guarda" : `guarda de ${pct(r.guarda)}`;
   const venda = !r.vende ? "nunca vende" : r.vendida > 0 ? `vendida de ${vezes(r.vendida)}` : "em dólar no urso";
   const corte = r.corte ? `, corte a ${pct(r.corte)} da liquidação` : "";
-  return `${compra}, ${escada}, ${guarda}${corte}, ${venda}`;
+  const acumula = r.escada.length && r.acumulacaoDias != null ? `, escada só nos ${r.acumulacaoDias} dias depois do fundo` : "";
+  const piso = r.piso ? ", piso do ciclo" : "";
+  const aVista = r.aporteAVista ? `, ${pct(r.aporteAVista)} do aporte à vista fora da acumulação` : "";
+  return `${compra}, ${escada}${acumula}, ${guarda}${piso}${corte}, ${venda}${aVista}`;
 }
 
 export function chaveDoPlano(r: RegrasPlano): string {
-  return [r.fracaoCompra, r.alavancagem, r.escada.map((e) => `${e.queda}:${e.fracao}`).join(","), r.guarda ?? "-", r.vendida, r.vende, r.corte ?? "-", r.volta ?? VOLTA_DO_CORTE].join("|");
+  return [
+    r.fracaoCompra,
+    r.alavancagem,
+    r.escada.map((e) => `${e.queda}:${e.fracao}`).join(","),
+    r.guarda ?? "-",
+    r.vendida,
+    r.vende,
+    r.corte ?? "-",
+    r.volta ?? VOLTA_DO_CORTE,
+    r.acumulacaoDias ?? "-",
+    r.piso ? 1 : 0,
+    r.aporteAVista ?? 0,
+  ].join("|");
 }
 
 // ---------------------------------------------------------------- as contas e a medição gravada
@@ -535,6 +621,23 @@ export const CONTAS_DO_PLANO: { id: "pedido" | "corte" | "semEscada" | "semVendi
   { id: "corte", nome: "o plano com corte", regras: { ...PLANO_DO_PEDIDO, corte: 0.2 } },
   { id: "semEscada", nome: "sem a escada", regras: { ...PLANO_DO_PEDIDO, escada: [] } },
   { id: "semVendida", nome: "sem a vendida", regras: { ...PLANO_DO_PEDIDO, vendida: 0 } },
+];
+
+/**
+ * As FASES (07/12, a pedido: "anos de acumulação e anos de não fazer nada só
+ * deixar o dinheiro lá para diminuir o preço de liquidação [...] o preço médio
+ * não poderia subir suficiente para ser liquidado [...] 500 para margem e
+ * outros 500 spot"): as peças uma a uma sobre o plano como escrito, cada uma
+ * com e sem o corte. Os números (365 dias, metade à vista) vêm do pedido e
+ * foram fixados antes de medir.
+ */
+export const FASES_DO_PLANO: { id: string; nome: string; regras: RegrasPlano }[] = [
+  { id: "pedido", nome: "o plano como escrito", regras: PLANO_DO_PEDIDO },
+  { id: "acumula", nome: "escada só no 1º ano", regras: { ...PLANO_DO_PEDIDO, acumulacaoDias: ACUMULACAO_DO_PEDIDO } },
+  { id: "piso", nome: "1º ano + piso do ciclo", regras: { ...PLANO_DO_PEDIDO, acumulacaoDias: ACUMULACAO_DO_PEDIDO, piso: true } },
+  { id: "pisoAVista", nome: "1º ano + piso + metade do aporte à vista", regras: { ...PLANO_DO_PEDIDO, acumulacaoDias: ACUMULACAO_DO_PEDIDO, piso: true, aporteAVista: 0.5 } },
+  { id: "aVista", nome: "1º ano + metade do aporte à vista", regras: { ...PLANO_DO_PEDIDO, acumulacaoDias: ACUMULACAO_DO_PEDIDO, aporteAVista: 0.5 } },
+  { id: "semEscada", nome: "sem a escada", regras: { ...PLANO_DO_PEDIDO, escada: [] } },
 ];
 
 export type ContaMedida = A.Ficha & {
@@ -588,4 +691,26 @@ export interface MedicaoPlano {
   }[];
   colunasDoPlato: string[];
   plato: { corte: number | null; volta: number; colunas: { final: number; liquidacoes: number }[] }[];
+  /** As fases, nas mesmas colunas do platô. Ausente nas medições de antes de 07/12 à noite. */
+  fases?: MedicaoFases;
+}
+
+type Coluna = { final: number; liquidacoes: number; perto: number | null };
+
+export interface MedicaoFases {
+  variantes: { id: string; nome: string; corte: boolean; regras: RegrasPlano; colunas: Coluna[] }[];
+  /** A janela de acumulação, com e sem o piso. */
+  janela: { dias: number | null; piso: boolean; colunas: Coluna[] }[];
+  /** A fração do aporte à vista, com a acumulação de 1 ano e o piso. */
+  aVista: { fracao: number; colunas: Coluna[] }[];
+  /** A escada de 2019 no plano como escrito (agenda da aba Bitcoin, desde 12/2018), até a liquidação. */
+  escada2019: { t: number; preco: number; margem: number; liquidacao: number }[];
+  /** A vela da liquidação de 2020: a mínima negociada e a da marcação, e a liquidação em vigor. */
+  vela2020: { t: number; baixa: number; baixaMarcacao: number; liquidacao: number };
+  /** A liquidação de 12/03/2020 sem a escada, na mesma coluna. */
+  semEscada2020: number;
+  /** Com o piso: o fundo do ciclo e a liquidação de 12/03/2020 em cada coluna (o financiamento a sobe depois da última compra). */
+  piso2020: { coluna: string; piso: number; liquidacao: number; liquidada: boolean }[];
+  /** Cada degrau da escada no plano com corte (agenda da aba Bitcoin, desde 12/2018), com os dias desde a compra do fundo daquele ciclo. */
+  degraus?: { t: number; preco: number; dias: number; compra: number }[];
 }
