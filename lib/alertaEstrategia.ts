@@ -1,0 +1,46 @@
+/**
+ * O ALERTA da estratégia do ciclo de 2026 (07/12, a pedido: "deixar ela no ao
+ * vivo com alerta de que iria comprar"). A página (`AlertaDaEstrategia`) e o
+ * aviso do Telegram (`scripts/plano-alerta.mts`) chamam esta função, que é a
+ * mesma régua nos dois lugares.
+ *
+ * A compra da estratégia é a ordem PARADA do ciclo: o fundo candidato × 1,2,
+ * armada no fechamento da véspera, executa dentro da vela quando a MÁXIMA do
+ * perpétuo chega ao nível (`lib/alavancado.ts`). O alerta só lê isso:
+ *
+ * - "executou": a máxima de hoje passou do nível. A estratégia comprou hoje,
+ *   e a conta da página entra na próxima montagem;
+ * - "perto": o último negócio está a menos de `PERTO` do nível;
+ * - "longe": a ordem está no livro, mais longe que isso;
+ * - "sem ordem": a estratégia não procura fundo (comprada, ou sem candidato).
+ *
+ * Os 3% de `PERTO` NÃO são medidos: são uma escolha de tela, perto de um
+ * desvio diário do BTC (no perpétuo, de 09/2019 a 12/2026, o desvio do
+ * retorno diário é 3,2% e a mediana do movimento de um dia, 1,4%).
+ * O alerta não muda nenhuma decisão da estratégia, só avisa antes.
+ *
+ * O nível anda: a cada mínima nova do fundo candidato, a ordem do dia seguinte
+ * desce junto (× 1,2). Um "perto" de hoje pode virar "longe" amanhã sem o preço
+ * mexer.
+ */
+
+export const PERTO = 0.03;
+
+export type EstadoAlerta = "executou" | "perto" | "longe" | "sem ordem";
+
+export interface LeituraAlerta {
+  estado: EstadoAlerta;
+  /** Quanto o último negócio precisa subir até o nível (fração do preço); nulo sem ordem ou sem vela. */
+  falta: number | null;
+}
+
+export function lerAlerta(nivel: number | null, vela: { alta: number; ultimo: number } | null, perto = PERTO): LeituraAlerta {
+  if (nivel === null || !Number.isFinite(nivel) || nivel <= 0) return { estado: "sem ordem", falta: null };
+  if (!vela || !Number.isFinite(vela.alta) || !Number.isFinite(vela.ultimo) || vela.ultimo <= 0) return { estado: "longe", falta: null };
+  if (vela.alta >= nivel) return { estado: "executou", falta: 0 };
+  const falta = nivel / vela.ultimo - 1;
+  return { estado: falta <= perto ? "perto" : "longe", falta };
+}
+
+/** A ordem dos estados, para avisar só quando o alerta SOBE no mesmo dia. */
+export const GRAU: Record<EstadoAlerta, number> = { "sem ordem": 0, longe: 0, perto: 1, executou: 2 };

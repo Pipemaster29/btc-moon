@@ -18,7 +18,7 @@
  * aparece na próxima montagem da página.
  */
 
-import { useEffect, useState } from "react";
+import { useVelaPerp, type VelaPerp } from "./velaPerpViva";
 
 export interface OrdemNoLivro {
   rotulo: string;
@@ -29,120 +29,14 @@ export interface OrdemNoLivro {
   executada?: boolean;
 }
 
-interface Vela {
-  t: number;
-  abre: number;
-  alta: number;
-  baixa: number;
-  ultimo: number;
-  lidaEm: number;
-}
-
-type Canal = "websocket" | "consulta" | "parado";
-
-const ENDERECO = "wss://fstream.binance.com/market/stream?streams=btcusdt@kline_1d";
 const usd = (x: number) => `US$ ${x.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}`;
 const pct = (x: number) => `${(x * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })}%`;
 const hora = (t: number) => new Date(t * 1000).toLocaleTimeString("pt-BR", { timeZone: "UTC", hour: "2-digit", minute: "2-digit" });
 
-export default function VelaPerpAoVivo({ inicial, ordens, escorregada }: { inicial: Vela | null; ordens: OrdemNoLivro[]; escorregada: number }) {
-  const [vela, setVela] = useState<Vela | null>(inicial);
-  const [canal, setCanal] = useState<Canal>("parado");
+export default function VelaPerpAoVivo({ inicial, ordens, escorregada }: { inicial: VelaPerp | null; ordens: OrdemNoLivro[]; escorregada: number }) {
+  const { vela, canal } = useVelaPerp(inicial);
   // O dia da vela em que as ordens da página valem: o da leitura do servidor.
   const diaDaPagina = inicial?.t ?? null;
-
-  useEffect(() => {
-    let ws: WebSocket | null = null;
-    let vigia: ReturnType<typeof setTimeout> | null = null;
-    let religar: ReturnType<typeof setTimeout> | null = null;
-    let consulta: ReturnType<typeof setInterval> | null = null;
-    let espera = 5_000;
-    let vivo = true;
-
-    const juntar = (v: Vela) =>
-      setVela((a) => (a && a.t === v.t ? { ...v, alta: Math.max(a.alta, v.alta), baixa: Math.min(a.baixa, v.baixa) } : v));
-    const consultar = async () => {
-      try {
-        const r = await fetch("/api/perp-hoje", { cache: "no-store" });
-        if (!r.ok) return;
-        const j = (await r.json()) as Vela & { erro?: string };
-        if (!j.erro && Number.isFinite(j.alta)) juntar(j);
-      } catch {
-        /* a próxima tenta de novo */
-      }
-    };
-    const pararConsulta = () => {
-      if (consulta) clearInterval(consulta);
-      consulta = null;
-    };
-    const iniciarConsulta = () => {
-      if (consulta) return;
-      setCanal("consulta");
-      void consultar();
-      consulta = setInterval(consultar, 15_000);
-    };
-    const fechar = () => {
-      if (vigia) clearTimeout(vigia);
-      if (religar) clearTimeout(religar);
-      vigia = religar = null;
-      if (ws) {
-        ws.onclose = null;
-        ws.onmessage = null;
-        ws.close();
-      }
-      ws = null;
-    };
-    const falhou = () => {
-      fechar();
-      iniciarConsulta();
-      if (!vivo) return;
-      religar = setTimeout(abrir, espera);
-      espera = Math.min(espera * 2, 300_000);
-    };
-    const armarVigia = (ms: number) => {
-      if (vigia) clearTimeout(vigia);
-      vigia = setTimeout(falhou, ms);
-    };
-    function abrir() {
-      if (!vivo || typeof WebSocket === "undefined") return iniciarConsulta();
-      try {
-        ws = new WebSocket(ENDERECO);
-      } catch {
-        return falhou();
-      }
-      armarVigia(10_000);
-      ws.onmessage = (e) => {
-        try {
-          const k = JSON.parse(String(e.data))?.data?.k;
-          if (!k) return;
-          juntar({ t: k.t / 1000, abre: Number(k.o), alta: Number(k.h), baixa: Number(k.l), ultimo: Number(k.c), lidaEm: Math.floor(Date.now() / 1000) });
-          espera = 5_000;
-          pararConsulta();
-          setCanal("websocket");
-          armarVigia(30_000);
-        } catch {
-          /* mensagem que não é vela */
-        }
-      };
-      ws.onclose = falhou;
-      ws.onerror = falhou;
-    }
-    const aoMudarVisibilidade = () => {
-      if (document.hidden) {
-        fechar();
-        pararConsulta();
-        setCanal("parado");
-      } else if (!ws) abrir();
-    };
-    abrir();
-    document.addEventListener("visibilitychange", aoMudarVisibilidade);
-    return () => {
-      vivo = false;
-      document.removeEventListener("visibilitychange", aoMudarVisibilidade);
-      fechar();
-      pararConsulta();
-    };
-  }, []);
 
   if (!vela) return <p className="text-sm text-black/45 dark:text-white/45">A vela de hoje do perpétuo não respondeu.</p>;
   const outroDia = diaDaPagina !== null && vela.t > diaDaPagina;

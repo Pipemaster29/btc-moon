@@ -5,6 +5,7 @@
 import * as A from "../lib/alavancado";
 import type { DiaConta, PassoRegime } from "../lib/alavancado";
 import * as P from "../lib/planoCiclo";
+import { GRAU, lerAlerta } from "../lib/alertaEstrategia";
 
 let falhas = 0;
 function caso(nome: string, ok: boolean, detalhe = "") {
@@ -172,6 +173,17 @@ console.log("\nas fases: a acumulação, o piso do ciclo e o aporte à vista");
   caso("e os degraus somem do livro de amanhã", !r.amanha.noLivro.some((o) => o.tipo === "escada"));
 }
 {
+  // A escada só com os aportes: na queda logo depois da compra o pote está vazio; dois meses depois, com dois aportes, ela compra.
+  const cedo = [50_000, 50_000, 60_000, 54_000, 54_000];
+  const tarde = [50_000, ...Array(65).fill(60_000), 54_000, 54_000];
+  const so = (f: number[]) => P.simularPlano(serie(f), regime(f.length, 1), { ...P.PLANO_DO_PEDIDO, escadaDoAporte: "aporte" }, opc);
+  const escada = (x: P.ResultadoPlano) => x.operacoes.filter((o) => o.motivo.startsWith("escada"));
+  caso("escada só com os aportes: sem aporte desde a compra, não compra", escada(so(cedo)).length === 0);
+  const t = escada(so(tarde));
+  const margem = t.length ? (t[0].qtd * t[0].preco) / 3 : NaN;
+  caso("com aportes, o degrau põe 5% do que eles juntaram, não da reserva", t.length === 1 && margem > 0 && margem <= 0.05 * 3 * 1_000 * 1.01, margem.toFixed(2));
+}
+{
   // Compra a 10 mil (o fundo do ciclo, a mínima de antes, é 9.950), sobe a 100 mil, e um degrau de toda a reserva a 90 mil.
   const f = [10_000, 10_000, 20_000, 40_000, 70_000, 100_000, 90_000, 90_000];
   const regras: P.RegrasPlano = { ...P.PLANO_DO_PEDIDO, escada: [{ queda: 0.1, fracao: 1 }] };
@@ -199,6 +211,26 @@ console.log("\nas fases: a acumulação, o piso do ciclo e o aporte à vista");
   const r = P.simularPlano(serie(f), regime(f.length, 1), { ...P.PLANO_DO_PEDIDO, acumulacaoDias: 5, aporteAVista: 1 }, opc);
   caso("a conta é liquidada", r.liquidacoes === 1);
   caso("e o BTC à vista fica", r.estado.aVista > 0 && perto(r.final, r.estado.patrimonio + r.estado.aVista * 20_000), `${r.estado.aVista.toFixed(6)} BTC`);
+}
+
+{
+  // A estratégia do ciclo de 2026: as três contas e a hipótese da compra.
+  caso("a estratégia tem as três contas", P.ESTRATEGIA_2026.map((c) => c.id).join() === "semEscada,aportes,aportesCorte");
+  const h = P.seComprarNaParada({ qtd: 0, entrada: 0, caixa: 10_000 }, P.ESTRATEGIA_2026[1].regras, 50_000)!;
+  caso("com a escada dos aportes, a hipótese não põe a reserva nos degraus", h.escada.length === 5 && h.escada.every((e) => e.margem === 0));
+  const h0 = P.seComprarNaParada({ qtd: 0, entrada: 0, caixa: 10_000 }, P.PLANO_DO_PEDIDO, 50_000)!;
+  caso("e a do pedido põe", h0.escada[0].margem > 0);
+}
+{
+  // O alerta: a régua da página e do Telegram.
+  caso("sem nível, sem ordem", lerAlerta(null, { alta: 50, ultimo: 50 }).estado === "sem ordem");
+  caso("NaN no nível não vira ordem", lerAlerta(NaN, { alta: 50, ultimo: 50 }).estado === "sem ordem");
+  caso("a máxima no nível executa", lerAlerta(100, { alta: 100, ultimo: 90 }).estado === "executou");
+  caso("a 2% do nível está perto", lerAlerta(100, { alta: 98, ultimo: 98 }).estado === "perto");
+  caso("a 10% está longe", lerAlerta(100, { alta: 91, ultimo: 90.9 }).estado === "longe");
+  caso("sem vela não diz perto", lerAlerta(100, null).estado === "longe" && lerAlerta(100, null).falta === null);
+  caso("vela com NaN não diz executou", lerAlerta(100, { alta: NaN, ultimo: 99 }).estado === "longe");
+  caso("os graus sobem", GRAU.longe < GRAU.perto && GRAU.perto < GRAU.executou);
 }
 
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\ntodos os casos passaram");
