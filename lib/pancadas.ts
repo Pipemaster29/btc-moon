@@ -14,6 +14,8 @@
 
 export interface DiaMoeda {
   t: number;
+  /** A abertura; sem ela, as ordens da abertura usam o fechamento da véspera. */
+  abre?: number;
   alta: number;
   baixa: number;
   fecho: number;
@@ -157,4 +159,152 @@ export function porMes(ev: { t: number; x: number }[]): { meses: number; media: 
   const m = mm.reduce((a, b) => a + b, 0) / mm.length;
   const sd = Math.sqrt(mm.reduce((a, b) => a + (b - m) ** 2, 0) / mm.length);
   return { meses: mm.length, media: m, t: m / (sd / Math.sqrt(mm.length)), positivos: mm.filter((x) => x > 0).length / mm.length };
+}
+
+// ---------------------------------------------------------------- acumular à vista e vender a pancada
+
+/**
+ * ACUMULAR À VISTA E VENDER DEPOIS DA PANCADA (07/12), a pedido: "Hbar não é uma
+ * moeda que sobe constantemente, ela daria para acumular uma parte em spot e
+ * vender depois de uma subida absurda (vender em spot e comprar em spot)".
+ *
+ * As regras foram fixadas ANTES de medir:
+ * - o aporte entra todo dia 1º, na abertura, e compra a moeda à vista;
+ * - "subida absurda" é a pancada de sempre (`PANCADA`, de 26/11: fechamento 50%
+ *   acima do de 7 dias antes): decidida no fechamento, a venda de `fracao` do
+ *   saldo sai na abertura seguinte;
+ * - a recompra: "volta" põe o dinheiro numa limitada no preço de antes da
+ *   pancada (o fechamento de 7 dias antes dela), que espera o tempo que for;
+ *   "queda30", numa limitada 30% abaixo do preço da venda; "12meses" o divide
+ *   entre os aportes dos 12 meses seguintes; "nunca" o deixa em dólar;
+ * - o custo: 0,2% por ordem a mercado (taxa de 0,1% e escorregada de 0,1%) e
+ *   0,1% na limitada. O dólar parado não rende.
+ *
+ * Unidades: `fracao`, do SALDO da moeda; `aporte`, `valor` e `caixa`, DÓLARES.
+ */
+export type Recompra = "volta" | "queda30" | "12meses" | "nunca";
+
+export interface RegrasVendaNaPancada {
+  fracao: number;
+  recompra: Recompra;
+}
+
+/** A regra de referência: vende tudo na pancada e recompra quando o preço volta ao de antes dela. */
+export const VENDA_NA_PANCADA: RegrasVendaNaPancada = { fracao: 1, recompra: "volta" };
+export const CUSTO_A_MERCADO = 0.002;
+export const CUSTO_LIMITADA = 0.001;
+/** O aporte da parte à vista: "500 spot". */
+export const APORTE_A_VISTA = 500;
+
+export interface OperacaoAVista {
+  t: number;
+  tipo: "aporte" | "venda" | "recompra";
+  preco: number;
+  qtd: number;
+  valor: number;
+  motivo: string;
+}
+
+export interface ResultadoAVista {
+  final: number;
+  aportado: number;
+  /** A moeda guardada no fim. */
+  qtd: number;
+  /** Os dólares fora da moeda no fim: caixa, limitadas e parcelas que não entraram. */
+  emDolar: number;
+  vendas: number;
+  curva: { t: number; valor: number; aportado: number }[];
+  operacoes: OperacaoAVista[];
+}
+
+/**
+ * `regras` nulo: segura tudo — a régua. `eventos`, para o placebo: os dias que
+ * fazem as vezes de pancada, cada um com o preço de recompra da "volta" (sem
+ * ele, o fechamento de 7 dias antes, como numa pancada de verdade).
+ */
+export function acumularAVista(
+  v: DiaMoeda[],
+  regras: RegrasVendaNaPancada | null,
+  opcoes: { inicio: number; aporte?: number; eventos?: { i: number; precoDe?: number }[] },
+): ResultadoAVista {
+  const aporte = opcoes.aporte ?? APORTE_A_VISTA;
+  const lista: Pancada[] = opcoes.eventos
+    ? opcoes.eventos
+        .filter((e) => e.i >= PANCADA.dias && e.i < v.length)
+        .map((e) => ({ i: e.i, de: v[e.i - PANCADA.dias].t, ate: v[e.i].t, precoDe: e.precoDe ?? v[e.i - PANCADA.dias].fecho, precoAte: v[e.i].fecho, depois30: null, depois90: null, queda30: null }))
+    : acharPancadas(v);
+  const pancadas = new Map(lista.map((p) => [p.i, p]));
+  let qtd = 0;
+  let caixa = 0;
+  let aportado = 0;
+  let vendas = 0;
+  let ultimoMes = -1;
+  let vender: Pancada | null = null;
+  const limitadas: { nivel: number; valor: number }[] = [];
+  const parcelas: number[] = [];
+  const curva: ResultadoAVista["curva"] = [];
+  const operacoes: OperacaoAVista[] = [];
+  const usd = (x: number) => `US$ ${x.toLocaleString("pt-BR", { maximumSignificantDigits: 4 })}`;
+
+  for (let i = 0; i < v.length; i++) {
+    const d = v[i];
+    if (d.t < opcoes.inicio) continue;
+    const abre = d.abre ?? (i > 0 ? v[i - 1].fecho : d.fecho);
+
+    // 1. A venda que o fechamento de ontem decidiu, na abertura.
+    if (vender && regras && qtd > 0 && regras.fracao > 0) {
+      const q = qtd * regras.fracao;
+      const valor = q * abre * (1 - CUSTO_A_MERCADO);
+      qtd -= q;
+      vendas++;
+      const x = vender.precoAte / vender.precoDe - 1;
+      const subida = `${x >= 0 ? "+" : "−"}${Math.round(Math.abs(x) * 100)}% em 7 dias`;
+      if (regras.recompra === "volta") limitadas.push({ nivel: vender.precoDe, valor });
+      else if (regras.recompra === "queda30") limitadas.push({ nivel: abre * 0.7, valor });
+      else if (regras.recompra === "12meses") for (let k = 0; k < 12; k++) parcelas[k] = (parcelas[k] ?? 0) + valor / 12;
+      else caixa += valor;
+      const destino =
+        regras.recompra === "volta"
+          ? `limitada de recompra a ${usd(vender.precoDe)}, o preço de antes da subida`
+          : regras.recompra === "queda30"
+            ? `limitada de recompra a ${usd(abre * 0.7)}, 30% abaixo`
+            : regras.recompra === "12meses"
+              ? "o dinheiro volta com os aportes dos 12 meses seguintes"
+              : "o dinheiro fica em dólar";
+      operacoes.push({ t: d.t, tipo: "venda", preco: abre, qtd: -q, valor, motivo: `pancada (${subida}): vende ${Math.round(regras.fracao * 100)}% do saldo; ${destino}` });
+    }
+    vender = null;
+
+    // 2. O aporte do mês na abertura, com a parcela da recompra em 12 meses.
+    const mes = new Date(d.t * 1000).getUTCMonth();
+    if (mes !== ultimoMes) {
+      ultimoMes = mes;
+      const parcela = parcelas.shift() ?? 0;
+      const valor = aporte + parcela;
+      aportado += aporte;
+      const q = (valor * (1 - CUSTO_A_MERCADO)) / abre;
+      qtd += q;
+      operacoes.push({ t: d.t, tipo: "aporte", preco: abre, qtd: q, valor, motivo: parcela > 0 ? `aporte do mês e ${usd(parcela)} da venda` : "aporte do mês" });
+    }
+
+    // 3. As limitadas de recompra que a vela alcança.
+    for (let k = limitadas.length - 1; k >= 0; k--) {
+      const o = limitadas[k];
+      if (d.baixa > o.nivel) continue;
+      const p = Math.min(o.nivel, abre);
+      const q = (o.valor * (1 - CUSTO_LIMITADA)) / p;
+      qtd += q;
+      limitadas.splice(k, 1);
+      operacoes.push({ t: d.t, tipo: "recompra", preco: p, qtd: q, valor: o.valor, motivo: `a limitada de ${usd(o.nivel)} executou` });
+    }
+
+    // 4. O fechamento: a pancada decide a venda de amanhã.
+    const p = pancadas.get(i);
+    if (p) vender = p;
+
+    const emDolar = caixa + limitadas.reduce((a, o) => a + o.valor, 0) + parcelas.reduce((a, x) => a + (x ?? 0), 0);
+    curva.push({ t: d.t, valor: qtd * d.fecho + emDolar, aportado });
+  }
+  const emDolar = caixa + limitadas.reduce((a, o) => a + o.valor, 0) + parcelas.reduce((a, x) => a + (x ?? 0), 0);
+  return { final: curva.at(-1)?.valor ?? 0, aportado, qtd, emDolar, vendas, curva, operacoes };
 }

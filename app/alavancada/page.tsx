@@ -7,7 +7,7 @@ import type { MedicaoPlano } from "@/lib/planoCiclo";
 import { juntarPerpetuo, lerPerpetuoBtc, type VelaDeHojePerp } from "@/lib/perpetuoBtc";
 import { montarTela } from "@/lib/alavancadoTela";
 import { Agora, Ataques, Escolhas, ODinheiro, Operacoes, PorInicio, RealESuposto, SeuTresX } from "@/components/AlavancadaPanel";
-import { PlanoAfirmacao, PlanoDinheiro, PlanoHoje, PlanoMedido, PlanoOperacoes } from "@/components/PlanoPanel";
+import { PlanoAfirmacao, PlanoDinheiro, PlanoFases, PlanoHoje, PlanoMedido, PlanoOperacoes } from "@/components/PlanoPanel";
 import { Cabeca, Pagina, Secao } from "@/components/Pagina";
 
 export const revalidate = 300;
@@ -71,6 +71,7 @@ export default async function Alavancada() {
                   ? [
                       { id: "plano-3x", rotulo: "O 3x de 19/12/2018" },
                       { id: "plano-medido", rotulo: "O plano medido" },
+                      ...(m.medicaoPlano.fases ? [{ id: "plano-fases", rotulo: "Acumular e esperar" }] : []),
                     ]
                   : []),
                 { id: "plano-ops", rotulo: "Operações do plano" },
@@ -110,6 +111,11 @@ export default async function Alavancada() {
               <Secao id="plano-medido">
                 <PlanoMedido medicao={m.medicaoPlano} />
               </Secao>
+              {m.medicaoPlano.fases && (
+                <Secao id="plano-fases">
+                  <PlanoFases medicao={m.medicaoPlano} />
+                </Secao>
+              )}
             </>
           )}
           <Secao id="plano-ops">

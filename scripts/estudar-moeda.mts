@@ -13,7 +13,20 @@
 import { existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { getCandles } from "../lib/bitstamp";
 import { agendaParaOutraMoeda, diasDasVelas, financiamentoDiario, quedaMaxima, simularComVendida, simularExposicao } from "../lib/cicloBtc";
-import { estudarPancadas, porMes, resumoDosEventos, testarPancada, type DiaMoeda } from "../lib/pancadas";
+import {
+  acharPancadas,
+  acumularAVista,
+  APORTE_A_VISTA,
+  CUSTO_A_MERCADO,
+  CUSTO_LIMITADA,
+  estudarPancadas,
+  porMes,
+  resumoDosEventos,
+  testarPancada,
+  VENDA_NA_PANCADA,
+  type DiaMoeda,
+  type RegrasVendaNaPancada,
+} from "../lib/pancadas";
 
 const MOEDA = (process.argv[2] ?? "HBAR").toUpperCase();
 const CACHE = ".cache/ciclo-alt";
@@ -99,6 +112,119 @@ const segurar = simularExposicao(v, [{ t: inicio, alvo: 1 }], () => 0, 0.001, in
 console.log(`\n${MOEDA} nas datas do BTC, US$ 10 mil em ${data(inicio)}: à vista ${(aVista.final / 1e4).toFixed(1)}x, com vendida ${(comVendida.final / 1e4).toFixed(1)}x, segurar ${(segurar.final / 1e4).toFixed(2)}x`);
 for (const o of comVendida.operacoes) console.log(`  ${data(o.t)}  ${o.de} → ${o.alvo}  a ${o.preco}  patrimônio US$ ${Math.round(o.patrimonio)}`);
 
+// 5. Acumular à vista e vender a pancada (07/12): a moeda, as 30, o placebo e o BTC com o mesmo dinheiro.
+const primeiroMes = (x: DiaMoeda[]) => {
+  const d = new Date(x[1].t * 1000);
+  return d.getUTCDate() === 1 ? x[1].t : Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1) / 1000;
+};
+const I22 = Date.UTC(2022, 0, 1) / 1000;
+const GRADE_VENDA: RegrasVendaNaPancada[] = [];
+for (const fracao of [0.25, 0.5, 1]) for (const recompra of ["volta", "queda30", "12meses", "nunca"] as const) GRADE_VENDA.push({ fracao, recompra });
+const nomeVenda = (r: RegrasVendaNaPancada) => `${r.fracao * 100}|${r.recompra}`;
+// O placebo: os mesmos tantos dias, sorteados (7 dias entre um e outro), com a recompra da "volta" tão
+// funda quanto a de uma pancada de verdade — a razão de uma das 280 pancadas das 30, sorteada.
+const RAZOES = todas.flatMap((o) => acharPancadas(o.v).map((p) => p.precoDe / p.precoAte));
+const SORTEIOS = 100;
+function rng(semente: number) {
+  return () => {
+    semente = (semente + 0x6d2b79f5) | 0;
+    let t = Math.imul(semente ^ (semente >>> 15), 1 | semente);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function sortear(x: DiaMoeda[], ini: number, k: number, r: () => number): number[] {
+  const elegiveis: number[] = [];
+  for (let i = 7; i < x.length; i++) if (x[i].t >= ini) elegiveis.push(i);
+  if (k === 0 || elegiveis.length < 7 * k) return [];
+  for (let tentativa = 0; tentativa < 1000; tentativa++) {
+    const s = new Set<number>();
+    while (s.size < k) s.add(elegiveis[Math.floor(r() * elegiveis.length)]);
+    const a = [...s].sort((p, q) => p - q);
+    if (a.every((p, j) => j === 0 || p - a[j - 1] >= 7)) return a;
+  }
+  return [];
+}
+// O BTC cortado no último dia das altcoins, para os dois terminarem juntos.
+const btcMoeda: DiaMoeda[] = btc.filter((d) => d.t <= v.at(-1)!.t);
+const inicioDe = (id: "inicio" | "2022", x: DiaMoeda[]) => (id === "inicio" ? primeiroMes(x) : I22);
+const vendaNaPancada = {
+  aporte: APORTE_A_VISTA,
+  custoAMercado: CUSTO_A_MERCADO,
+  custoLimitada: CUSTO_LIMITADA,
+  referencia: VENDA_NA_PANCADA,
+  sorteios: SORTEIOS,
+  moeda: (["inicio", "2022"] as const).map((id) => {
+    const ini = inicioDe(id, v);
+    const seg = acumularAVista(v, null, { inicio: ini });
+    const noBtc = acumularAVista(btcMoeda, null, { inicio: ini });
+    return {
+      id,
+      inicio: ini,
+      aportado: seg.aportado,
+      segurar: seg.final,
+      btc: noBtc.final,
+      grade: GRADE_VENDA.map((r) => {
+        const x = acumularAVista(v, r, { inicio: ini });
+        return { regras: r, final: x.final, vendas: x.vendas, emDolar: x.emDolar };
+      }),
+    };
+  }),
+  operacoes: acumularAVista(v, VENDA_NA_PANCADA, { inicio: primeiroMes(v) }).operacoes.filter((o) => o.tipo !== "aporte"),
+  curvas: (() => {
+    const ini = primeiroMes(v);
+    const semana = (c: { t: number; valor: number; aportado: number }[]) => c.filter((_, i) => i % 7 === 0 || i === c.length - 1).map((p) => [p.t, Math.round(p.valor), p.aportado] as [number, number, number]);
+    const ate = v.at(-1)!.t;
+    return {
+      segurar: semana(acumularAVista(v, null, { inicio: ini }).curva),
+      regra: semana(acumularAVista(v, VENDA_NA_PANCADA, { inicio: ini }).curva),
+      btc: semana(acumularAVista(btcMoeda, null, { inicio: ini }).curva.filter((p) => p.t <= ate)),
+    };
+  })(),
+  todas: (["inicio", "2022"] as const).map((id) => {
+    const regras = GRADE_VENDA.map((r) => {
+      const linhas = todas.map(({ moeda, v: x }, k) => {
+        const ini = inicioDe(id, x);
+        const seg = acumularAVista(x, null, { inicio: ini }).final;
+        const razao = acumularAVista(x, r, { inicio: ini }).final / seg;
+        const n = acharPancadas(x).filter((p) => x[p.i].t >= ini).length;
+        const sorteio = rng(1_000 + k * 97 + (id === "2022" ? 7 : 0));
+        const plac: number[] = [];
+        for (let s = 0; s < SORTEIOS; s++) {
+          const ev = sortear(x, ini, n, sorteio).map((i) => ({ i, precoDe: x[i].fecho * RAZOES[Math.floor(sorteio() * RAZOES.length)] }));
+          plac.push(acumularAVista(x, r, { inicio: ini, eventos: ev }).final / seg);
+        }
+        plac.sort((a, b) => a - b);
+        const btcX = acumularAVista(btcMoeda, null, { inicio: ini }).final / seg;
+        return { moeda, razao, placebo: plac[Math.floor(SORTEIOS / 2)], percentil: plac.filter((p) => p < razao).length / SORTEIOS, btc: btcX };
+      });
+      const razoes = linhas.map((l) => l.razao).sort((a, b) => a - b);
+      const percentis = linhas.map((l) => l.percentil).sort((a, b) => a - b);
+      return {
+        regras: r,
+        ganhamDoSegurar: linhas.filter((l) => l.razao > 1).length,
+        mediana: razoes[Math.floor(razoes.length / 2)],
+        pior: razoes[0],
+        acimaDoPlacebo: linhas.filter((l) => l.razao > l.placebo).length,
+        percentilMediano: percentis[Math.floor(percentis.length / 2)],
+        ganhamDoBtc: linhas.filter((l) => l.razao > l.btc).length,
+        porMoeda: nomeVenda(r) === nomeVenda(VENDA_NA_PANCADA) ? linhas : undefined,
+      };
+    });
+    return { id, moedas: todas.length, regras };
+  }),
+};
+console.log(`\nacumular US$ ${APORTE_A_VISTA}/mês à vista e vender a pancada:`);
+for (const m of vendaNaPancada.moeda) {
+  console.log(`  ${MOEDA} desde ${data(m.inicio)}: entrou US$ ${m.aportado}; segurar US$ ${Math.round(m.segurar)}, BTC com o mesmo dinheiro US$ ${Math.round(m.btc)}`);
+  for (const g of m.grade) console.log(`    vende ${g.regras.fracao * 100}%, recompra ${g.regras.recompra}: US$ ${Math.round(g.final)} (${(g.final / m.segurar).toFixed(2)}x o segurar), ${g.vendas} vendas`);
+}
+for (const t of vendaNaPancada.todas) {
+  console.log(`  as ${t.moedas} moedas, ${t.id === "inicio" ? "do 1º mês de cada" : "desde 01/2022"}:`);
+  for (const r of t.regras)
+    console.log(`    vende ${r.regras.fracao * 100}%, recompra ${r.regras.recompra}: ganha do segurar em ${r.ganhamDoSegurar}, do placebo em ${r.acimaDoPlacebo} (percentil mediano ${Math.round(r.percentilMediano * 100)}), do BTC em ${r.ganhamDoBtc}; mediana ${r.mediana.toFixed(2)}x, pior ${r.pior.toFixed(2)}x`);
+}
+
 let ath = v[0];
 for (const d of v) if (d.alta > ath.alta) ath = d;
 writeFileSync(
@@ -124,6 +250,7 @@ writeFileSync(
         comVendida: { final: comVendida.final, queda: quedaMaxima(comVendida.curva), operacoes: comVendida.operacoes, liquidada: comVendida.curva.some((p) => p.patrimonio === 0) },
         segurar: { final: segurar.final, queda: quedaMaxima(segurar.curva) },
       },
+      vendaNaPancada,
     },
     null,
     1,

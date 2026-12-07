@@ -453,6 +453,216 @@ export function PlanoMedido({ medicao }: { medicao: MedicaoPlano }) {
   );
 }
 
+type ColunaFase = NonNullable<MedicaoPlano["fases"]>["janela"][number]["colunas"][number];
+
+/** Uma célula das colunas: o dinheiro final, as liquidações, e a distância mais curta da liquidação. */
+function CelulaFase({ c }: { c: ColunaFase }) {
+  return (
+    <td className="py-1 pr-2 text-right whitespace-nowrap">
+      {usdMil(c.final)}
+      {c.liquidacoes > 0 ? (
+        <span className="font-semibold"> ✕{c.liquidacoes}</span>
+      ) : (
+        c.perto !== null && <span className={`block ${NOTA}`}>a {pct(c.perto)}</span>
+      )}
+    </td>
+  );
+}
+
+const vivas = (cs: ColunaFase[]) => cs.filter((c) => c.liquidacoes === 0).length;
+
+/**
+ * As fases (07/12 à noite), a pedido: “anos de acumulação e anos de não fazer
+ * nada só deixar o dinheiro lá para diminuir o preço de liquidação [...] o preço
+ * médio não poderia subir suficiente para ser liquidado [...] 500 para margem e
+ * outros 500 spot”. Cada ideia virou uma peça de `RegrasPlano` e foi medida nas
+ * oito colunas do platô do corte.
+ */
+export function PlanoFases({ medicao }: { medicao: MedicaoPlano }) {
+  const f = medicao.fases;
+  if (!f) return null;
+  const v = (id: string, corte = false) => f.variantes.find((x) => x.id === id && x.corte === corte)!;
+  const pedido = v("pedido");
+  const acumula = v("acumula");
+  const piso = v("piso");
+  const semEscada = v("semEscada");
+  const aVista = v("aVista");
+  const pisoAVista = v("pisoAVista");
+  const e19 = f.escada2019;
+  const n = medicao.colunasDoPlato.length;
+  const curtas = f.janela.filter((j) => !j.piso && j.dias !== null && j.colunas.every((c) => c.liquidacoes === 0));
+  const curtaMax = curtas.length ? Math.max(...curtas.map((j) => j.dias!)) : null;
+  const primeiraQueFalha = f.janela.filter((j) => !j.piso && j.dias !== null && vivas(j.colunas) < n).map((j) => j.dias!);
+  const falha = primeiraQueFalha.length ? Math.min(...primeiraQueFalha) : null;
+  const j90 = f.janela.find((j) => j.dias === 90 && !j.piso);
+  const pisoLiq = f.piso2020.filter((p) => p.liquidada);
+  const comCorte = f.variantes.filter((x) => x.corte);
+  // Os degraus de cada ciclo, contados da compra do fundo: é o que a janela curta separa.
+  const ciclos = [...new Set((f.degraus ?? []).map((d) => d.compra))].map((compra) => ({ compra, degraus: (f.degraus ?? []).filter((d) => d.compra === compra && d.dias <= 365) }));
+  // Os degraus de 2019 depois da janela mais longa que não liquida: os caros, que ela deixa de fora.
+  const caros = (ciclos[0]?.degraus ?? []).filter((d) => d.dias > (curtaMax ?? 0));
+  const linhas = f.variantes.map((x) => ({ rotulo: x.nome + (x.corte ? " + corte" : ""), colunas: x.colunas, destaque: x.id === "pedido" && !x.corte }));
+  return (
+    <section className={CARTAO}>
+      <h2 className="text-lg font-semibold">Anos de acumular e anos de só deixar o dinheiro lá</h2>
+      <p className={`${SUAVE} text-sm mt-1 max-w-3xl`}>
+        “Talvez seja melhor ter metas como anos de acumulação e anos de não fazer nada, só deixar o dinheiro lá para diminuir o preço de liquidação [...] o preço
+        médio não poderia subir suficiente para ser liquidado [...] ou 500 para margem e outros 500 spot.” Cada ideia virou uma peça do motor do plano e foi medida
+        nas mesmas {n} colunas do corte: as duas agendas, os dois começos, o financiamento e o custo em dobro.
+      </p>
+
+      <div className="mt-4 max-w-3xl space-y-2 text-sm text-black/75 dark:text-white/75">
+        <p>
+          <strong>Primeiro, o que liquidou em 2020: não foi o US$ 1 mil, foi a reserva.</strong> A reserva crescia com o lucro de 2019, e cada degrau punha uma parte
+          dela a 3x, cada vez mais caro: {e19.length} degraus, de {usd(e19[0].preco)} ({dia(e19[0].t)}) a {usd(Math.max(...e19.map((d) => d.preco)))}, levaram a
+          liquidação de {usd(e19[0].liquidacao)} a {usd(e19.at(-1)!.liquidacao)}. O financiamento a subiu a {usd(f.vela2020.liquidacao)} e, em {dia(f.vela2020.t)}, a
+          mínima negociada foi {usd(f.vela2020.baixa)} — os “3.5k” — e a da marcação, que é a que a Binance usa, {usd(f.vela2020.baixaMarcacao)}: liquidado por{" "}
+          {pct(f.vela2020.liquidacao / f.vela2020.baixaMarcacao - 1, 1)}. Sem a escada, a mesma conta tinha a liquidação em {usd(f.semEscada2020)} naquele dia. A
+          intuição de deixar o dinheiro parado está certa: na margem cruzada, dinheiro na conta já abaixa a liquidação sem virar posição.
+        </p>
+      </div>
+
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-[64rem] text-xs tabular-nums">
+          <thead className={SUAVE}>
+            <tr className="text-left">
+              <th className="py-1 pr-2 font-normal min-w-[15rem]">regra</th>
+              {medicao.colunasDoPlato.map((c) => (
+                <th key={c} className="py-1 pr-2 font-normal text-right">
+                  {c}
+                </th>
+              ))}
+              <th className="py-1 font-normal text-right">sem liquidar</th>
+            </tr>
+          </thead>
+          <tbody>
+            {linhas.map((l) => (
+              <tr key={l.rotulo} className={`border-t border-black/5 dark:border-white/5 ${l.destaque ? "font-medium" : ""}`}>
+                <td className="py-1 pr-2">{l.rotulo}</td>
+                {l.colunas.map((c, i) => (
+                  <CelulaFase key={i} c={c} />
+                ))}
+                <td className="py-1 text-right whitespace-nowrap">
+                  {vivas(l.colunas)} de {n}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className={`${NOTA} mt-1`}>✕ = liquidações; “a x%” = a distância mais curta da liquidação em toda a vida da conta. Corte: ordem parada a 20% da liquidação.</p>
+
+      <div className="mt-4 max-w-3xl space-y-2 text-sm text-black/75 dark:text-white/75">
+        <p>
+          <strong>Acumular só no 1º ano depois do fundo não muda nada,</strong> porque os degraus que liquidaram estão todos dentro dele: liquidada em{" "}
+          {n - vivas(acumula.colunas)} de {n}, como o plano como escrito ({n - vivas(pedido.colunas)}).
+          {ciclos.map((c) => {
+            const dias = [...new Set(c.degraus.map((d) => d.dias))];
+            return dias.length ? (
+              <span key={c.compra}>
+                {" "}
+                Na compra de {dia(c.compra)}, os degraus do 1º ano vieram nos dias {dias.slice(0, -1).join(", ")}
+                {dias.length > 1 ? " e " : ""}
+                {dias.at(-1)}.
+              </span>
+            ) : null;
+          })}{" "}
+          {caros.length > 0 && (
+            <>
+              Em 2019 a alta veio no 5º mês, e a escada comprou nela de {usd(Math.min(...caros.map((d) => d.preco)))} a {usd(Math.max(...caros.map((d) => d.preco)))}.
+            </>
+          )}
+          {curtaMax !== null && falha !== null && (
+            <>
+              {" "}
+              <strong>
+                Com a escada só nos primeiros {Math.min(...curtas.map((j) => j.dias!))} a {curtaMax} dias depois da compra, nenhuma coluna liquida
+              </strong>
+              {j90 && (
+                <>
+                  {" "}
+                  (com 90: {j90.colunas.map((c) => usdMil(c.final)).slice(0, 2).join(" e ")} nas duas primeiras colunas
+                  {j90.colunas.every((c, i) => c.final > semEscada.colunas[i].final)
+                    ? ", acima de sem escada em todas"
+                    : `, acima de sem escada em ${j90.colunas.filter((c, i) => c.final > semEscada.colunas[i].final).length} de ${n}`}
+                  )
+                </>
+              )}
+              ; com {falha} dias, {n - vivas(f.janela.find((j) => j.dias === falha && !j.piso)!.colunas)} liquidam. Mas a margem é curta — passa a{" "}
+              {pct(Math.min(...curtas.flatMap((j) => j.colunas.map((c) => c.perto ?? 1))))} da liquidação numa das colunas — e o corte entre {curtaMax} e {falha} dias
+              foi visto em dois ciclos{caros.length > 0 ? `, com os degraus caros de 2019 todos a partir do dia ${Math.min(...caros.map((d) => d.dias))}` : ""}. É uma
+              escolha feita olhando, não uma regra demonstrada.
+            </>
+          )}
+        </p>
+        <p>
+          <strong>O piso do ciclo segura a compra, não o financiamento.</strong> Com ele, nenhuma compra deixa a liquidação acima da menor mínima desde a saída do
+          ciclo anterior ({usd(f.piso2020[0].piso)}, a de 12/2018): a escada para antes. Começando em 12/2018, salva o plano ({usdMil(piso.colunas[1].final)} com as
+          datas da aba Bitcoin, {usdMil(piso.colunas[3].final)} com as aprendidas). Mas em {pisoLiq.length} de {n} colunas ele ainda é liquidado: depois da última
+          compra o financiamento empurra a liquidação para cima — em 11/03/2020 ela estava em{" "}
+          {pisoLiq.map((p) => `${usd(p.liquidacao)} (${p.coluna})`).join(", ")}. Começando em 2017, a conta chega ao fundo grande, e o US$ 1 mil do mês, que
+          abaixava a liquidação, quase não pesa.
+        </p>
+        <p>
+          <strong>Metade do aporte à vista sobe a liquidação.</strong> BTC à vista fora da conta não segura a posição: os US$ 500 que ficariam de margem é que
+          abaixavam a liquidação. Sem o piso, o 1º ano com metade à vista é liquidado em {n - vivas(aVista.colunas)} de {n}; com o piso, nas mesmas{" "}
+          {n - vivas(pisoAVista.colunas)} do piso sozinho, e com menos dinheiro em todas as colunas ({usdMil(piso.colunas[1].final)} →{" "}
+          {usdMil(pisoAVista.colunas[1].final)} na segunda). O que ele dá é outro: o à vista sobrevive à liquidação da conta. Mais à vista, menos dinheiro, em todas
+          ({f.aVista.map((a) => `${pct(a.fracao)}: ${usdMil(a.colunas[1].final)}`).join(", ")} na segunda coluna).
+        </p>
+        <p>
+          <strong>O que não é liquidado em nenhuma coluna:</strong> todas as {comCorte.length} versões com o corte e o plano sem a escada. Entre elas, sem a escada
+          ganha da escada com corte em {semEscada.colunas.filter((c, i) => comCorte.every((x) => x.colunas[i].final <= c.final)).length} das {n} colunas — deixar
+          o dinheiro lá é a melhor das seguras, e a janela curta é a única coisa medida que fica acima dela, com a ressalva acima.
+        </p>
+      </div>
+
+      <details className="mt-3">
+        <summary className="cursor-pointer text-sm font-medium">A janela de acumulação, com e sem o piso, e a fração à vista</summary>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full min-w-[64rem] text-xs tabular-nums">
+            <thead className={SUAVE}>
+              <tr className="text-left">
+                <th className="py-1 pr-2 font-normal">escada só nos primeiros</th>
+                {medicao.colunasDoPlato.map((c) => (
+                  <th key={c} className="py-1 pr-2 font-normal text-right">
+                    {c}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {f.janela.map((j) => (
+                <tr key={`${j.dias}-${j.piso}`} className="border-t border-black/5 dark:border-white/5">
+                  <td className="py-1 pr-2 whitespace-nowrap">
+                    {j.dias === null ? "sempre" : `${j.dias} dias`}
+                    {j.piso ? " + piso" : ""}
+                  </td>
+                  {j.colunas.map((c, i) => (
+                    <CelulaFase key={i} c={c} />
+                  ))}
+                </tr>
+              ))}
+              {f.aVista.map((a) => (
+                <tr key={`v${a.fracao}`} className="border-t border-black/5 dark:border-white/5">
+                  <td className="py-1 pr-2 whitespace-nowrap">365 dias + piso, {pct(a.fracao)} do aporte à vista</td>
+                  {a.colunas.map((c, i) => (
+                    <CelulaFase key={i} c={c} />
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p className={`${NOTA} mt-2`}>
+          Fora da janela, o aporte do mês fica na conta (ou vai à vista, na fração dada) e a escada some do livro; volta na compra do fundo seguinte. Medido em{" "}
+          {dia(Date.parse(medicao.geradoEm) / 1000)}, até {dia(medicao.ate)}. <code>npm run medir-plano</code>.
+        </p>
+      </details>
+    </section>
+  );
+}
+
 /** Cada operação do plano, com o motivo. */
 export function PlanoOperacoes({ tela }: { tela: TelaAlavancada }) {
   const contas = tela.plano.contas.filter((c) => c.id === "pedido" || c.id === "corte");
