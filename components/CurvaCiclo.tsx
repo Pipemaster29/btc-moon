@@ -53,7 +53,7 @@ function maisPerto(s: PontoCiclo[], t: number): PontoCiclo | null {
   return Math.abs(s[lo].t - t) <= Math.abs(s[hi].t - t) ? s[lo] : s[hi];
 }
 
-export default function CurvaCiclo({ series, capital }: { series: SerieCiclo[]; capital: number }) {
+export default function CurvaCiclo({ series, capital, rotulo }: { series: SerieCiclo[]; capital: number; rotulo?: string }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const caixaRef = useRef<HTMLDivElement>(null);
   const [alvo, setAlvo] = useState<number | null>(null);
@@ -139,7 +139,7 @@ export default function CurvaCiclo({ series, capital }: { series: SerieCiclo[]; 
           viewBox={`0 0 ${W} ${H}`}
           className="w-full h-auto touch-none"
           role="img"
-          aria-label={`Patrimônio de ${usdCurto(capital)} desde 2013: ${series.map((s) => `${s.nome} ${usdCurto(s.pontos.at(-1)?.v ?? NaN)}`).join(", ")}`}
+          aria-label={`${rotulo ?? `Patrimônio de ${usdCurto(capital)} desde 2013`}: ${series.map((s) => `${s.nome} ${usdCurto(s.pontos.at(-1)?.v ?? NaN)}`).join(", ")}`}
           onPointerMove={aoMover}
           onPointerLeave={() => setAlvo(null)}
         >
