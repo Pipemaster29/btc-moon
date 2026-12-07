@@ -172,6 +172,17 @@ console.log("\nas fases: a acumulação, o piso do ciclo e o aporte à vista");
   caso("e os degraus somem do livro de amanhã", !r.amanha.noLivro.some((o) => o.tipo === "escada"));
 }
 {
+  // A escada só com os aportes: na queda logo depois da compra o pote está vazio; dois meses depois, com dois aportes, ela compra.
+  const cedo = [50_000, 50_000, 60_000, 54_000, 54_000];
+  const tarde = [50_000, ...Array(65).fill(60_000), 54_000, 54_000];
+  const so = (f: number[]) => P.simularPlano(serie(f), regime(f.length, 1), { ...P.PLANO_DO_PEDIDO, escadaDoAporte: "aporte" }, opc);
+  const escada = (x: P.ResultadoPlano) => x.operacoes.filter((o) => o.motivo.startsWith("escada"));
+  caso("escada só com os aportes: sem aporte desde a compra, não compra", escada(so(cedo)).length === 0);
+  const t = escada(so(tarde));
+  const margem = t.length ? (t[0].qtd * t[0].preco) / 3 : NaN;
+  caso("com aportes, o degrau põe 5% do que eles juntaram, não da reserva", t.length === 1 && margem > 0 && margem <= 0.05 * 3 * 1_000 * 1.01, margem.toFixed(2));
+}
+{
   // Compra a 10 mil (o fundo do ciclo, a mínima de antes, é 9.950), sobe a 100 mil, e um degrau de toda a reserva a 90 mil.
   const f = [10_000, 10_000, 20_000, 40_000, 70_000, 100_000, 90_000, 90_000];
   const regras: P.RegrasPlano = { ...P.PLANO_DO_PEDIDO, escada: [{ queda: 0.1, fracao: 1 }] };

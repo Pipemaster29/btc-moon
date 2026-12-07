@@ -93,6 +93,15 @@ export interface RegrasPlano {
    * spot". O à vista não é margem: não baixa a liquidação e não é liquidado.
    */
   aporteAVista?: number;
+  /**
+   * De onde sai o dinheiro da escada (pedido de 07/12, à noite: "o lucro deixa no
+   * caixa e não usa ele, e os 1k por mês"). Nulo: da reserva inteira — os 40% da
+   * compra, que desde o 2º ciclo carregam o lucro do anterior, mais os aportes.
+   * "aporte": só dos aportes entrados desde a compra, com as mesmas frações do
+   * que estiver juntado quando a escada é armada; "mil": cada degrau põe até
+   * US$ 1 mil desse mesmo pote. O resto fica na conta, segurando a posição.
+   */
+  escadaDoAporte?: "aporte" | "mil" | null;
 }
 
 /** A janela de acumulação do pedido: um ano depois da compra do fundo. */
@@ -190,6 +199,9 @@ export function simularPlano(
   let reserva = 0;
   let topo = NaN;
   let base = 0;
+  // O pote da escada só com os aportes desde a compra (`escadaDoAporte`), e o dele quando a escada foi armada.
+  let pote = 0;
+  let basePote = 0;
   let feitos = new Set<number>();
   let armada = false;
   let liquidacoes = 0;
@@ -308,6 +320,7 @@ export function simularPlano(
       maximaDesdeCompra = Math.max(d.abre, p);
     } else limite = NaN;
     reserva = livre(p);
+    pote = 0;
     topo = p;
     feitos = new Set();
     armada = false;
@@ -354,6 +367,12 @@ export function simularPlano(
     caixa += aporte - paraAVista;
     aportado += aporte;
     reserva += aporte - paraAVista;
+    // O aporte que entra com a escada armada soma à base dela: sem isso, entre dois
+    // topos o dinheiro novo nunca entraria (a base é a do último topo).
+    if (iUltimo >= 0) {
+      pote += aporte - paraAVista;
+      if (armada) basePote += aporte - paraAVista;
+    }
 
     // 2. Na abertura: o que o fechamento de ontem decidiu.
     if (alta && fase !== "comprado") {
@@ -400,7 +419,11 @@ export function simularPlano(
       if (alcancaDegrau && (!alcancaCorte || qtd < 0 || nivelDegrau >= nc)) {
         feitos.add(degrau.j);
         const p = Math.min(nivelDegrau, d.abre);
-        const margem = Math.min(degrau.fracao * base, reserva, livre(p));
+        const doAporte = regras.escadaDoAporte ?? null;
+        const margem =
+          doAporte === null
+            ? Math.min(degrau.fracao * base, reserva, livre(p))
+            : Math.min(doAporte === "mil" ? 1_000 : degrau.fracao * basePote, pote, reserva, livre(p));
         const alvo = margem > 10 ? naGuarda(qtd + (alav * margem) / p, p, c.taxaLimitada) : qtd;
         const dq = alvo - qtd > 1e-9 ? negociar(alvo, p, c.taxaLimitada) : 0;
         if (dq === 0) {
@@ -408,6 +431,7 @@ export function simularPlano(
           continue;
         }
         reserva = Math.max(0, reserva - (dq * p) / alav);
+        pote = Math.max(0, pote - (dq * p) / alav);
         registrar(
           d.t,
           "aumenta",
@@ -443,6 +467,7 @@ export function simularPlano(
       entrada = 0;
       caixa = 0;
       reserva = 0;
+      pote = 0;
       fase = "fora";
       topo = NaN;
       feitos = new Set();
@@ -468,6 +493,7 @@ export function simularPlano(
         armada = true;
         feitos = new Set();
         base = reserva;
+        basePote = pote;
       }
     }
 
@@ -590,7 +616,9 @@ export function nomeDoPlano(r: RegrasPlano): string {
   const corte = r.corte ? `, corte a ${pct(r.corte)} da liquidação` : "";
   const acumula = r.escada.length && r.acumulacaoDias != null ? `, escada só nos ${r.acumulacaoDias} dias depois do fundo` : "";
   const piso = r.piso ? ", piso do ciclo" : "";
-  const aVista = r.aporteAVista ? `, ${pct(r.aporteAVista)} do aporte à vista fora da acumulação` : "";
+  const aVista =
+    (r.aporteAVista ? `, ${pct(r.aporteAVista)} do aporte à vista fora da acumulação` : "") +
+    (r.escadaDoAporte === "aporte" ? ", escada só com os aportes" : r.escadaDoAporte === "mil" ? ", escada de US$ 1 mil por degrau dos aportes" : "");
   return `${compra}, ${escada}${acumula}, ${guarda}${piso}${corte}, ${venda}${aVista}`;
 }
 
@@ -607,6 +635,7 @@ export function chaveDoPlano(r: RegrasPlano): string {
     r.acumulacaoDias ?? "-",
     r.piso ? 1 : 0,
     r.aporteAVista ?? 0,
+    r.escadaDoAporte ?? "-",
   ].join("|");
 }
 
