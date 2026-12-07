@@ -144,7 +144,28 @@ export interface RegrasCiclo {
    * DESLIGADA na publicada: reprovou (ver `REGRAS_CICLO`).
    */
   capitulacao?: { queda: number; janela: number };
+  /**
+   * AS DATAS PELO PASSADO (07/12, a pedido: "na hora da simulação ele tem que
+   * iniciar como se não conhecesse o passado [...] as datas dos 1.064 e 364
+   * dias podem ser pontos de referência"). Os 1.064 e 364 da publicada foram
+   * tirados dos três ciclos que ela opera: em 2015 ninguém os sabia. Com esta
+   * opção, cada busca abre em extremo + a MÉDIA das durações conhecidas até
+   * ali — as de antes da semente (`altas`, `baixas`, em DIAS) e as que a
+   * própria regra confirmou na corrida — e `diasAteFundo`/`diasAteTopo` só
+   * valem enquanto não há duração nenhuma daquele lado. O extremo desfeito
+   * ("falso") sai da conta junto com ele. Ver `DATAS_ANTES_DE_2013`.
+   */
+  datasPeloPassado?: { altas: number[]; baixas: number[] };
 }
+
+/**
+ * O que se sabia dos ciclos no dia da semente (30/11/2013), para a regra que
+ * aprende as datas com o passado: a alta de 18/11/2011 (mínima diária de US$ 2
+ * na Bitstamp) ao topo de 30/11/2013, 743 dias; e a queda do topo de
+ * 08/06/2011 (US$ 32 na Mt. Gox, antes de a Bitstamp existir) a 18/11/2011,
+ * 163 dias. É o registro público da época, não medição deste repositório.
+ */
+export const DATAS_ANTES_DE_2013 = { altas: [743], baixas: [163] };
 
 /**
  * As regras publicadas.
@@ -451,7 +472,17 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
 
   let procurando: "fundo" | "topo" = "fundo";
   let ancora = { t: semente.t, preco: semente.preco, tipo: "topo" as "fundo" | "topo" };
-  let abre = semente.t + (regras.diasAteFundo - regras.antecedencia) * DIA;
+  // Os dias até a busca abrir: fixos, ou a média do que se sabia até ali (`datasPeloPassado`).
+  const diasAte = (lado: "fundo" | "topo"): number => {
+    const p = regras.datasPeloPassado;
+    const fixo = lado === "fundo" ? regras.diasAteFundo : regras.diasAteTopo;
+    if (!p) return fixo;
+    const lista = [...(lado === "fundo" ? p.baixas : p.altas), ...extremos.filter((e) => e.tipo === lado).map((e) => e.dias)];
+    let soma = 0;
+    for (const x of lista) soma += x;
+    return lista.length > 0 ? Math.round(soma / lista.length) : fixo;
+  };
+  let abre = semente.t + (diasAte("fundo") - regras.antecedencia) * DIA;
   let candidato: { t: number; preco: number } | null = null;
 
   // A decisão do fechamento vira ordem; a ordem sai na abertura seguinte.
@@ -482,18 +513,18 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
   };
   const confirmarFundo = (d: DiaBtc) => {
     const c = candidato!;
-    extremos.push({ tipo: "fundo", t: c.t, preco: c.preco, confirmadoEm: d.t, dias: Math.round((c.t - ancora.t) / DIA), previsto: ancora.t + regras.diasAteFundo * DIA });
+    extremos.push({ tipo: "fundo", t: c.t, preco: c.preco, confirmadoEm: d.t, dias: Math.round((c.t - ancora.t) / DIA), previsto: ancora.t + diasAte("fundo") * DIA });
     ancora = { t: c.t, preco: c.preco, tipo: "fundo" };
     procurando = "topo";
-    abre = c.t + (regras.diasAteTopo - regras.antecedencia) * DIA;
+    abre = c.t + (diasAte("topo") - regras.antecedencia) * DIA;
     candidato = null;
   };
   const confirmarTopo = (d: DiaBtc) => {
     const c = candidato!;
-    extremos.push({ tipo: "topo", t: c.t, preco: c.preco, confirmadoEm: d.t, dias: Math.round((c.t - ancora.t) / DIA), previsto: ancora.t + regras.diasAteTopo * DIA });
+    extremos.push({ tipo: "topo", t: c.t, preco: c.preco, confirmadoEm: d.t, dias: Math.round((c.t - ancora.t) / DIA), previsto: ancora.t + diasAte("topo") * DIA });
     ancora = { t: c.t, preco: c.preco, tipo: "topo" };
     procurando = "fundo";
-    abre = c.t + (regras.diasAteFundo - regras.antecedencia) * DIA;
+    abre = c.t + (diasAte("fundo") - regras.antecedencia) * DIA;
     candidato = null;
   };
   // O nível da compra parada para a vela seguinte, saído do estado do último fechamento.
@@ -626,8 +657,8 @@ export function simularAdaptativo(dias: DiaBtc[], regras: RegrasCiclo = REGRAS_C
     // fundo confirmado, a melhor estimativa é contar do candidato de hoje.
     depois:
       procurando === "fundo"
-        ? (aberta && candidato ? candidato.t : abre) + regras.diasAteTopo * DIA
-        : abre + regras.antecedencia * DIA + regras.diasAteFundo * DIA,
+        ? (aberta && candidato ? candidato.t : abre) + diasAte("topo") * DIA
+        : abre + regras.antecedencia * DIA + diasAte("fundo") * DIA,
     ema: emaHoje,
     pendente: pendente ? { tipo: (pendente as { tipo: TipoMarca }).tipo, decidida: (pendente as { decidida: number }).decidida, precoDecisao: (pendente as { precoDecisao: number }).precoDecisao } : null,
     parada: (() => {

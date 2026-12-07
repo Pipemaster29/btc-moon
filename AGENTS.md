@@ -283,6 +283,34 @@ no código, com número:
   foi pré-registrada: veio pronta do pedido. `npm run medir-vix` e `npm run
   testar-vix`; o painel está na aba Bitcoin.
 
+- **A conta alavancada que só conhece o passado não ganha de comprar à vista
+  desde 2017 — e o DCA 3x foi liquidado quatro vezes (07/12), a pedido:
+  "começar com 10k [...] 3x [...] sem ser liquidado e adicionando margem de 1k
+  por mês [...] como se não conhecesse o passado".** `lib/alavancado.ts`: US$ 10
+  mil em 01/01/2017 e US$ 1 mil todo dia 1º no perpétuo do BTC, a liquidação pela
+  fórmula da Binance (margem cruzada, os degraus do BTCUSDT), testada na mínima da
+  MARCAÇÃO; de 09/2019 em diante as velas e o financiamento são os REAIS do
+  perpétuo (`npm run baixar-perpetuo-btc`), antes a Bitstamp com o financiamento
+  estimado pela alta de 30 dias. São 280 regras — o regime (o ciclo com as datas
+  APRENDIDAS, `RegrasCiclo.datasPeloPassado`; a EMA 200; sempre comprado), 1x a
+  3x, o aporte a mercado, na queda de 5% ou 10% (o que não executa fica de margem)
+  ou rebalanceando, o corte para 1x, e dólar, 1x ou vendida na baixa —, e em cada
+  1º de janeiro o robô divide o dinheiro entre as 5 que mais renderam até a
+  véspera. Desde 2017: o robô do pedido (só regras nunca liquidadas) faz US$ 728
+  mil, o com freio de 50% (decidido antes de medir) US$ 831 mil, e comprar à
+  vista todo mês US$ 1,04 mi; o ciclo com as datas aprendidas abriu a busca do
+  topo de 2021 em junho, depois da queda, e serrou até novembro (−88% em
+  dinheiro no robô do pedido). Começando de 2018 a 2022, os dois robôs ganham do
+  à vista em todos. O DCA 3x sempre comprado foi liquidado em 12/03/2020,
+  12/05/2022, 14/06/2022 e 04/12/2026, e pagou US$ 278 mil de financiamento
+  sobre US$ 129 mil que entraram; as 11 variações dele com corte ou compra na
+  queda não liquidam e nenhuma devolve o que entrou (a melhor, US$ 93 mil). Com
+  as datas do ciclo de hoje, a melhor regra faria US$ 358 mi: é o que se aprende
+  olhando para trás. A aba Alavancada refaz a conta a cada montagem com a agenda
+  gravada e vigia a vela de hoje do perpétuo pelo WebSocket da Binance — em
+  07/12, a compra parada do ciclo a US$ 48.939 e a máxima do dia a US$ 48.750.
+  `npm run medir-alavancado` e `npm run testar-alavancado`.
+
 Se você for propor algo novo, meça primeiro. Se não der para medir, escreva que
 não deu.
 
@@ -306,6 +334,8 @@ npm run medir-previsao # o algoritmo de previsão funciona? → data/previsao-me
 npm run baixar-cdd   # o CDD diário da Blockchair, sem chave, para o CVDD → data/btc-cdd-diario.json (à mão, no main)
 npm run medir-ciclo  # o padrão dos 1.064 / 364 dias e a grade → data/ciclo-medicao.json (à mão, no main)
 npm run medir-vix    # a regra do VIX (>30 compra, <15 apara): passado, grade, placebo e o futuro → data/vix-medicao.json (à mão, no main)
+npm run baixar-perpetuo-btc # as velas diárias e o financiamento do perpétuo BTCUSDT da Binance → data/btc-perpetuo-diario.json (à mão, no main)
+npm run medir-alavancado    # a conta alavancada: a grade, os dois robôs, os inícios e os ataques → data/alavancado-medicao.json (à mão, no main)
 npm run dados        # traz para data/ os dados vivos do robô (branch `dados`)
 ```
 
@@ -326,6 +356,7 @@ e não pela frequência delas (ver logo abaixo).
 |---|---|---|
 | preço, 24h e a MARCAÇÃO da carteira | **~3 segundos** por WebSocket direto da Binance; 15 s pela consulta quando ele cai | no navegador de quem está com a página aberta |
 | financiamento | 60 s (15 s sem o WebSocket) | idem, pela `/api/vivo` |
+| a VELA DE HOJE do perpétuo BTCUSDT contra as ordens do robô alavancado | pelo WebSocket da Binance (`btcusdt@kline_1d`); 15 s pela `/api/perp-hoje` quando ele cai | no navegador, na aba Alavancada (`components/VelaPerpAoVivo.tsx`) |
 | a VELA DE HOJE do BTC e a busca do fundo (o motor do ciclo) | **negócio a negócio** pelo WebSocket da Bitstamp, refeito a cada 1,5 s; 15 s pela consulta das velas de hora quando ele cai | no navegador, na aba Bitcoin (`components/cicloVivo.ts`) |
 | preço e posicionamento por cima do retrato velho | a cada montagem da página | no servidor, quando o retrato passa de 100 min |
 | as DECISÕES: viés, abrir e fechar posição, garimpo | **22 min, contínuo** | GitHub Actions |
@@ -463,7 +494,7 @@ retrato seguinte fechá-la com a hora certa.
 
 ### As abas (13/10)
 
-O site tem sete abas (a sétima, Previsão, `/previsao`, de 10/11), e **cada uma é uma rota, não estado**: Bitcoin (`/`),
+O site tem oito abas (a sétima, Previsão, `/previsao`, de 10/11; a oitava, Alavancada, `/alavancada`, de 07/12), e **cada uma é uma rota, não estado**: Bitcoin (`/`),
 Radar (`/radar` e `/radar/[symbol]`), Robôs (`/robos`, com `/robos/medicao` e
 `/robos/mesa`), Carteira (`/carteira`), Garimpo (`/garimpo`) e, desde 09/11,
 Baleias (`/baleias`). Com a sexta, a barra passa de 390 px e rola de lado no
@@ -517,7 +548,7 @@ deles e as posições dos robôs no fim de tudo.
 | `scripts/medir-previsao.mts`, `scripts/previsao.mts` | a medição (soma as velas de `.cache/robos/` em dias, ajusta no desenho, testa na validação e na reserva, e o BTC contra a taxa-base) e a nota de hoje, uma vez por dia UTC no workflow |
 | `components/PrevisaoPanel.tsx` | a aba Previsão: os três vereditos antes do ranking, o gráfico dos décimos, o ranking de hoje, o BTC e os pesos. A palavra da nota é "acima do mercado", nunca "vai subir" |
 | `lib/quant.ts` | a mesa de risco: a ficha (`fichaDe`), o Sharpe probabilístico e o deflacionado, a trilha mínima, o bootstrap estacionário, o PBO por CSCV, o walk-forward, a paridade de risco do fundo (`paridadeDeRisco`, e `fundoAoVivo` para a página). **Puro e sem `node:`**: a medição e a página usam as mesmas funções |
-| `lib/cicloBtc.ts` | o padrão dos 1.064 / 364 dias: a versão que se corrige pelo preço (`simularAdaptativo`, com a compra parada dentro da vela), a vendida (`simularComVendida`), o livro de ordens (`simularExposicao`, `agendaDaPublicada`, `agendaParaOutraMoeda`), a zona dos 364 dias (`simularZona`, `ZONAS_DO_FUNDO`), o calendário literal e o segurar, sobre as velas diárias da Bitstamp. **Puro e sem `node:`**; a aba Bitcoin roda a cada montagem e marca as operações no gráfico (`PriceChart`, prop `ciclo`) |
+| `lib/cicloBtc.ts` | o padrão dos 1.064 / 364 dias (com `datasPeloPassado`, as datas que se sabiam em cada dia: a média das durações conhecidas até ali, de 07/12, para a conta alavancada; a publicada não usa): a versão que se corrige pelo preço (`simularAdaptativo`, com a compra parada dentro da vela), a vendida (`simularComVendida`), o livro de ordens (`simularExposicao`, `agendaDaPublicada`, `agendaParaOutraMoeda`), a zona dos 364 dias (`simularZona`, `ZONAS_DO_FUNDO`), o calendário literal e o segurar, sobre as velas diárias da Bitstamp. **Puro e sem `node:`**; a aba Bitcoin roda a cada montagem e marca as operações no gráfico (`PriceChart`, prop `ciclo`) |
 | `lib/graficoCiclo.ts`, `components/GraficoCiclo.tsx` | as operações do ciclo sobre o preço: o mapa semanal desde 2013 (`geral`, `faixas`) e os quadros de zoom em velas diárias, cada operação com o motivo que o motor gravou, a mínima acompanhada, o nível da ordem e as compras da zona. **Lê o motor, não refaz a regra**; o texto do porquê sai daqui |
 | `lib/velaDeHoje.ts` | a busca do fundo AO VIVO: a vela de hoje das velas de hora da Bitstamp (`diasDasHoras`), a série diária com os dois últimos dias pelas horas (`juntarDias` — a última vela de `/api/candles` é sempre a do dia em que foi lida, aberta, e nunca conta como fechada), cada negócio por cima (`comNegocio`) e o MESMO `simularComVendida` com a vela aberta como último dia (`cicloAoVivo`), separando o que executou dentro da vela (vale) do que depende do fechamento (provisório). **Puro e sem `node:`** |
 | `components/cicloVivo.ts` | a assinatura da vela de hoje na página, no desenho de `components/vivo.ts`: o WebSocket público da Bitstamp (`live_trades_btcusd`, batimento de 20 s, vigia, religação, `bts:request_reconnect`), a consulta `/api/vela-hoje` (horas de três dias, cache de 15 s por servidor) e, uma vez, `/api/candles` e `/api/financiamento-btc` (estática). Dorme com a aba oculta. `npm run testar-ciclo-vivo` a exercita no Node, com `npm run dev` de pé |
@@ -525,6 +556,10 @@ deles e as posições dos robôs no fim de tudo.
 | `components/CvddPanel.tsx` | o preço contra o CVDD desde 2011, a distância de cada capitulação, e a regra com a compra pelo CVDD ao lado da publicada, com as ressalvas |
 | `components/CicloPanel.tsx`, `CurvaCiclo.tsx` | o painel do ciclo na aba Bitcoin: o que a regra espera agora (a ordem parada no livro), a carteira de US$ 10 mil desde 2013 em escala log, a compra parada contra a de fechamento, a zona dos 364 dias com as ordens de cada gatilho para a vela seguinte, e por que isso não prova nada |
 | `lib/vixBtc.ts`, `components/VixPanel.tsx` | a regra do VIX no BTC: o casamento com o VIX da VÉSPERA (`casarVix`), a regra (`simularVix`, que aceita o estado de hoje para o futuro), as réguas (segurar e mistura fixa de mesma exposição), o placebo (`deslocarVix`) e o bootstrap em blocos dos pares (`caminhosFuturos`, com semente). **Puro e sem `node:`**; o painel fica na aba Bitcoin e lê `data/vix-medicao.json` |
+| `lib/alavancado.ts` | a conta alavancada do BTC: a série (Bitstamp até 09/2019, o perpétuo depois, `montarSerie`, e o financiamento estimado antes, `modeloDeFinanciamento`), os regimes (`regimeDoCiclo`, `regimeDaMedia`, `regimeSempre`, cada um com o passo de amanhã no fim), a liquidação da Binance (`precoDeLiquidacao`, `DEGRAUS_BTCUSDT`), a conta (`simularConta`: aporte antes da abertura, a ordem do fechamento na abertura, a compra parada, a limitada e o corte dentro da vela, a mínima contra a conta, o financiamento no fechamento), a grade (`gradeDeRegras`), a escolha de cada 1º de janeiro (`escolherPeloPassado`) e a cesta (`faixasDaCesta`, `rodarCesta`). **Puro e sem `node:`**: a medição e a página chamam as mesmas funções |
+| `lib/alavancadoTela.ts` | a aba Alavancada montada a cada visita: a agenda gravada (ou a escolha do ano novo, feita aqui com a grade, ~2,6 s), a conta refeita com as velas de hoje, a vela aberta por cima (`diaDeHoje`: o que JÁ executou dentro dela), a liquidação que cada subconta teria se a compra parada executar, e os eventos com o motivo. **Puro e sem `node:`** |
+| `lib/perpetuoBtc.ts` | a leitura do perpétuo BTCUSDT da Binance, sem chave: velas do negociado e da marcação e o financiamento somado por dia, mais a vela de hoje (`lerPerpetuoBtc`); o download inteiro e a página usam a mesma. **Puro e sem `node:`** |
+| `components/AlavancadaPanel.tsx`, `PrecoLiquidacao.tsx`, `VelaPerpAoVivo.tsx` | a aba: o que o robô faz hoje, o dinheiro desde 2017 (`CurvaCiclo`), os outros inícios, o DCA 3x com o preço contra a liquidação, as regras de cada ano, os ataques, as operações com o motivo e o que é real; e a vela de hoje ao vivo contra as ordens no livro |
 | `lib/pancadas.ts` | as PANCADAS de uma moeda (fechamento ≥ +50% em 7 dias): a forma (assimetria, agrupamento, a parte da alta que vem delas) e o teste de comprar depois, com o ataque por mês. **Puro e sem `node:`** |
 | `scripts/estudar-moeda.mts`, `components/EstudoMoedaPanel.tsx` | o estudo de uma moeda no ciclo do BTC (`npx tsx scripts/estudar-moeda.mts HBAR` → `data/estudo-hbar.json`) e o painel dele na aba Bitcoin, com o livro de ordens da moeda nas datas do BTC |
 | `lib/overview.ts` | junta tudo numa linha por moeda |
@@ -587,6 +622,8 @@ vesting, estudos) ficam no `main`: a página os lê do disco do build.
 | `data/ciclo-altcoins.json` | 30 altcoins (a HBAR desde 26/11) nas datas do ciclo do BTC: a distância do extremo de cada uma ao do BTC e a carteira do BTC aplicada a ela. Fica no `main` | `npx tsx scripts/ciclo-altcoins.mts` |
 | `data/estudo-hbar.json` | o estudo da HBAR: pancadas, comparação com o BTC e as outras 29, o teste de comprar depois da pancada, o caminho depois do fundo de 2022 e as ordens nas datas do BTC. Fica no `main` | `npx tsx scripts/estudar-moeda.mts HBAR` |
 | `data/vix-medicao.json` | a regra do VIX: o passado (desde 2014, desde a 1ª compra e as metades), as ordens, as curvas semanais, a grade, o placebo e os dois futuros. Fica no `main` | `npm run medir-vix` |
+| `data/btc-perpetuo-diario.json` | o perpétuo BTCUSDT da Binance por dia desde 09/2019, `[t, abre, alta, baixa, fecha, baixaMarcacao, altaMarcacao, financiamento]`; a página completa por cima os dias que faltam até ontem e lê a vela de hoje. Fica no `main` | `npm run baixar-perpetuo-btc` |
+| `data/alavancado-medicao.json` | a conta alavancada: a agenda de cada robô (`publicados[].faixas`, a regra de cada subconta em cada ano), os rankings de cada 1º de janeiro, os seis inícios, o DCA 3x, os ataques e os tetos de queda. A página refaz a conta com a agenda; sem o ano corrente nela, escolhe ela mesma. Fica no `main` | `npm run medir-alavancado` |
 | `data/garimpo.json` | o que o universo da Binance devolveu | `npm run garimpar` |
 | `data/fluxo-binance-AAAA-MM.jsonl` | o que entrou e saiu da carteira quente da Binance, por moeda com perpétuo, **em duas portas**: `cmp`/`vnd` pelo executor de swap (varejo comprando/vendendo na DEX) e `dep`/`saq` direto (depósito/saque). Janelas cortadas na meia-noite UTC, cada uma com falhas, lacuna e a contraparte dominante. **Só existe para frente**: o nó guarda ~100 h | `npm run fluxo-binance` |
 | `data/fluxo-binance.json` | o último bloco lido, a identificação de cada token (perpétuo e preço conferidos, última passagem) e a memória das em vista já anunciadas. **É daqui que sai o conjunto em vista** | idem |
