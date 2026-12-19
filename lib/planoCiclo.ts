@@ -102,6 +102,32 @@ export interface RegrasPlano {
    * US$ 1 mil desse mesmo pote. O resto fica na conta, segurando a posição.
    */
   escadaDoAporte?: "aporte" | "mil" | null;
+  /**
+   * O tamanho pela volatilidade (regra 13 do guia de 19/12: "posição = alvo ÷
+   * volatilidade do ativo"): na compra, a fração vira `fracaoCompra` ×
+   * `anual` ÷ a volatilidade anual dos fechamentos dos `janela` dias ANTES do
+   * dia da compra, entre `piso` e `teto` vezes. Nulo, a fração fixa do pedido.
+   */
+  alvoVol?: { anual: number; janela: number; piso: number; teto: number } | null;
+}
+
+/**
+ * A volatilidade ANUAL (desvio dos retornos diários de fechamento × √365) dos
+ * `janela` dias antes do dia `i`: o próprio dia fica de fora, porque a compra
+ * acontece dentro dele. Nulo sem dias suficientes.
+ */
+export function volatilidadeAnual(serie: readonly A.DiaConta[], i: number, janela: number): number | null {
+  if (i - janela - 1 < 0) return null;
+  const r: number[] = [];
+  for (let k = i - janela; k < i; k++) {
+    const a = serie[k - 1].fecha, b = serie[k].fecha;
+    if (!(a > 0) || !(b > 0)) return null;
+    r.push(Math.log(b / a));
+  }
+  const m = r.reduce((x, y) => x + y, 0) / r.length;
+  const v = r.reduce((x, y) => x + (y - m) ** 2, 0) / (r.length - 1);
+  const d = Math.sqrt(v) * Math.sqrt(365);
+  return d > 0 && Number.isFinite(d) ? d : null;
 }
 
 /** A janela de acumulação do pedido: um ano depois da compra do fundo. */
@@ -191,6 +217,14 @@ export function simularPlano(
   const volta = regras.volta ?? VOLTA_DO_CORTE;
   // Os degraus do mais raso ao mais fundo: na vela, o nível mais alto é alcançado primeiro.
   const escada = regras.escada.map((e, j) => ({ ...e, j })).sort((a, b) => a.queda - b.queda);
+  // A fração da compra no dia `i`: a do pedido, ou pela volatilidade lida até a véspera.
+  const fracaoNoDia = (i: number): number => {
+    const av = regras.alvoVol;
+    if (!av) return regras.fracaoCompra;
+    const v = volatilidadeAnual(serie, i, av.janela);
+    if (v === null) return regras.fracaoCompra;
+    return regras.fracaoCompra * Math.min(av.teto, Math.max(av.piso, av.anual / v));
+  };
 
   let caixa = 0;
   let qtd = 0;
@@ -306,12 +340,12 @@ export function simularPlano(
   // Vai à comprada do plano ao preço `p` (já com a escorregada): fecha a vendida se houver.
   // O piso é o fundo do ciclo até a abertura do dia da compra: a mínima do próprio
   // dia pode ter vindo depois dela.
-  const comprar = (d: A.DiaConta, p: number, motivo: string, onde: A.Operacao["onde"]) => {
+  const comprar = (d: A.DiaConta, p: number, motivo: string, onde: A.Operacao["onde"], fracao = regras.fracaoCompra) => {
     const pl = patrimonio(p);
     if (!(pl > 0)) return;
     const antes = qtd;
     limite = Math.min(minimaDesdeSaida, d.abre);
-    const alvo = naGuarda((regras.fracaoCompra * alav * pl) / p, p, c.taxaMercado);
+    const alvo = naGuarda((fracao * alav * pl) / p, p, c.taxaMercado);
     const dq = negociar(alvo, p, c.taxaMercado);
     if (dq !== 0) registrar(d.t, antes > 0 ? "aumenta" : "abre", dq, p, motivo, onde);
     fase = qtd > 0 ? "comprado" : "fora";
@@ -377,14 +411,16 @@ export function simularPlano(
     // 2. Na abertura: o que o fechamento de ontem decidiu.
     if (alta && fase !== "comprado") {
       const pl = patrimonio(d.abre);
-      const valor = Math.abs(regras.fracaoCompra * alav * pl - qtd * d.abre);
+      const fr = fracaoNoDia(i);
+      const valor = Math.abs(fr * alav * pl - qtd * d.abre);
       comprar(
         d,
         d.abre * (1 + escorregada(c.escorregadaMercado, valor)),
         fase === "vendido"
-          ? `o regime virou de alta: fecha a vendida e compra ${pct(regras.fracaoCompra)} do patrimônio a ${vezes(alav)}`
-          : `o regime está de alta: compra ${pct(regras.fracaoCompra)} do patrimônio a ${vezes(alav)}`,
+          ? `o regime virou de alta: fecha a vendida e compra ${pct(fr)} do patrimônio a ${vezes(alav)}`
+          : `o regime está de alta: compra ${pct(fr)} do patrimônio a ${vezes(alav)}`,
         "abertura",
+        fr,
       );
     } else if (!alta && fase === "comprado") {
       venderTudo(
@@ -398,13 +434,15 @@ export function simularPlano(
     // 3. Dentro da vela. Primeiro a compra parada do ciclo, que confirma o fundo.
     if (!alta && fase !== "comprado" && reg.parada !== null && d.alta >= reg.parada) {
       const nivel = Math.max(d.abre, reg.parada);
-      const valor = regras.fracaoCompra * alav * Math.max(patrimonio(nivel), 0);
+      const fr = fracaoNoDia(i);
+      const valor = fr * alav * Math.max(patrimonio(nivel), 0);
       const p = Math.min(d.alta, nivel * (1 + escorregada(c.escorregadaParada, valor)));
       comprar(
         d,
         p,
-        `compra parada do ciclo a ${usd(reg.parada)} alcançada: fundo confirmado, ${fase === "vendido" ? "fecha a vendida e " : ""}compra ${pct(regras.fracaoCompra)} do patrimônio a ${vezes(alav)}`,
+        `compra parada do ciclo a ${usd(reg.parada)} alcançada: fundo confirmado, ${fase === "vendido" ? "fecha a vendida e " : ""}compra ${pct(fr)} do patrimônio a ${vezes(alav)}`,
         "vela",
+        fr,
       );
     }
 

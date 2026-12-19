@@ -398,6 +398,28 @@ no código, com número:
   não é a de "O seu plano" (US$ 2,27 mi): lá as datas são as da aba Bitcoin,
   tiradas depois de ver os ciclos; a página diz isso ao lado.
 
+- **O guia "How to Use AI to Win at Trading" medido aqui: o Momento e o Turbo
+  ao vivo estão fora de tudo que a medição viu, e os robôs ganharam um nível de
+  desligar (19/12), a pedido: "faça o que dá para fazer [...] e do BTC que
+  estamos fazendo também?".** Com 71 dias ao vivo (desde 08/10), o Momento fez
+  −36,4% e o Turbo −40,9%: piores que TODAS as 927 janelas de 71 dias de
+  01/2024 a 09/2026 (as piores, −26,0% e −35,8%); o Caça-monstra no percentil 4,
+  o Fluxo no 16, o das grandes no 55 (`posicaoNaMedicao`, no cartão de cada
+  robô). O nível de desligar (regras 16 e 18 do guia: escrito antes, sem
+  negociar depois) é a ponta de baixo do intervalo de 95% da queda máxima no
+  bootstrap — Momento −53,9%, Turbo −64,9%, Caça-monstra −57,7%, Fluxo −43,4%,
+  grandes −63,9% —, e passar dele grava `EstadoRobo.desligadoEm`: o robô não
+  abre posição nova e não religa sozinho. Em 19/12 nenhum passou (o Momento está
+  a −40,4%). No BTC, o desligar já estava na regra (o fechamento abaixo do fundo
+  confirmado é "fundo falso" e vende tudo), e o tamanho pela volatilidade
+  (regra 13, `RegrasPlano.alvoVol`, desligado) reprovou: 60% ao ano ÷ a
+  volatilidade de 60 dias, entre 0,5x e 1,5x, melhora a sem escada nas 8
+  colunas (0,79 → 1,08 mi desde 12/2018 nas datas aprendidas), mas o ganho é de
+  uma compra (01/2023, volatilidade de 30%), só encolhendo ela perde, e nas
+  datas da aba Bitcoin 5 das 9 variações rendem menos. A faixa do ao vivo não se
+  aplica ao ciclo: uma compra por ciclo, e o guia pede ~1.100 operações para um
+  t de 2. Notícia como nota (regras 01–03) fica de fora: pede chave de API.
+
 Se você for propor algo novo, meça primeiro. Se não der para medir, escreva que
 não deu.
 
@@ -957,6 +979,12 @@ e no README; aqui fica o que não pode ser quebrado.
   Sharpe fica em 2,53–2,54 de 3% a 4,25% e cai depois, porque o caixa começa a
   recusar entrada (12 recusas a 5%, 90 a 8%). Pedido de "mais lucro" por
   tamanho é pedido de mais queda, e a tabela de `npm run medir-robos` diz quanto.
+- **O robô desligado não religa sozinho** (`EstadoRobo.desligadoEm`, 19/12):
+  o nível sai de `data/robos-medicao.json` (`quant.fichas[].intervalo.queda[0]`)
+  a cada rodada, e sem o arquivo ninguém desliga — "não li" não é queda. As
+  abertas seguem até sair pelas regras delas. Religar é decisão escrita, com a
+  medição refeita; e medição refeita muda o nível, o que também tem de ser
+  escrito.
 - **Regra nova só com a medição refeita**, e as duas colunas que mais reprovam
   aqui são "dentro da amostra" e "sem as 5 melhores". Um robô de momento que só
   ganha fora da amostra está medindo as monstras de 2025–2026, não uma regra.

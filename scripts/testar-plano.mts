@@ -245,5 +245,20 @@ console.log("\nas fases: a acumulação, o piso do ciclo e o aporte à vista");
   caso("sem conta, nulo", patrimonioAoVivo({ agora: null, seComprar: null }, 1, { alta: 2, ultimo: 2 }) === null);
 }
 
+console.log("\no tamanho pela volatilidade (19/12)");
+{
+  const dia = (k: number, f: number): DiaConta => ({ t: k * 86400, abre: f, alta: f, baixa: f, fecha: f, baixaLiq: f, altaLiq: f, financiamento: 0, fonte: "binance" });
+  // Alterna ±1% ao dia: desvio diário de ~1%, anual de ~19%.
+  const serie = Array.from({ length: 80 }, (_, k) => dia(k, 100 * (k % 2 ? 1.01 : 1)));
+  const v = P.volatilidadeAnual(serie, 70, 60);
+  caso("lê a volatilidade anual dos dias antes", v !== null && Math.abs(v - 0.19) < 0.01, `${v}`);
+  caso("sem dias suficientes, nulo", P.volatilidadeAnual(serie, 30, 60) === null);
+  const fixa = Array.from({ length: 80 }, (_, k) => dia(k, 100));
+  caso("preço parado não vira volatilidade zero (nulo)", P.volatilidadeAnual(fixa, 70, 60) === null);
+  // O próprio dia fica de fora: um salto no dia i não muda a leitura dele.
+  const salto = serie.map((d, k) => (k === 70 ? dia(k, 300) : d));
+  caso("o dia da compra fica de fora", P.volatilidadeAnual(salto, 70, 60) === v);
+}
+
 console.log(falhas ? `\n${falhas} FALHA(S)` : "\ntodos os casos passaram");
 if (falhas) process.exit(1);

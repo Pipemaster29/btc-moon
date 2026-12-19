@@ -759,6 +759,35 @@ export function faixaDeRetornos(curva: readonly PontoCurva[], dias: number): { p
   return { p10: q(0.1), p50: q(0.5), p90: q(0.9), janelas: rs.length };
 }
 
+/**
+ * ONDE O AO VIVO CAI NA MEDIÇÃO (19/12, regra 18 do guia de IA: "simule as
+ * corridas ruins antes de ir ao vivo; mude o sistema quando ele sair dessa
+ * faixa, não quando doer"). Das janelas de `dias` dias da curva medida, quantas
+ * terminaram com retorno igual ou pior que `retorno`, e a pior delas. Com menos
+ * de 30 janelas, nulo — como `faixaDeRetornos`.
+ *
+ * Medido em 19/12 com 71 dias ao vivo: o Momento (−36,4%) e o Turbo (−40,9%)
+ * ficaram abaixo de TODAS as 927 janelas de 71 dias de 01/2024 a 09/2026 (as
+ * piores, −26,0% e −35,8%); o Caça-monstra no percentil 4, o Fluxo no 16 e o
+ * das grandes no 55.
+ */
+export function posicaoNaMedicao(curva: readonly PontoCurva[], dias: number, retorno: number): { piores: number; janelas: number; pior: number } | null {
+  if (!(dias >= 1) || curva.length <= dias || !Number.isFinite(retorno)) return null;
+  let piores = 0;
+  let janelas = 0;
+  let pior = Infinity;
+  for (let k = dias; k < curva.length; k++) {
+    const a = curva[k - dias].patrimonio;
+    const b = curva[k].patrimonio;
+    if (!(a > 0 && b > 0)) continue;
+    const r = b / a - 1;
+    janelas++;
+    if (r <= retorno) piores++;
+    pior = Math.min(pior, r);
+  }
+  return janelas >= 30 ? { piores, janelas, pior } : null;
+}
+
 /** O patrimônio de uma curva na virada `t`: o último ponto até ela, com no máximo 3 h de atraso (como em `retornosDiarios`). */
 function valorNaVirada(curva: readonly PontoCurva[], t: number): number | null {
   let lo = 0;

@@ -1323,6 +1323,15 @@ export interface EstadoRobo {
   pico: number;
   /** Maior queda do pico, em fração; ≤ 0. */
   quedaMaxima: number;
+  /**
+   * O robô DESLIGADO (19/12, regras 16 e 18 do guia de IA: "decida no primeiro
+   * dia a queda que desliga o robô, e não negocie com ela depois"): a data (ms)
+   * em que a queda máxima passou do nível de desligar — a ponta de baixo do
+   * intervalo de 95% da queda no bootstrap da medição. Desligado, ele não abre
+   * posição nova; as abertas seguem com o stop, o rastro e o posto até sair.
+   * Não religa sozinho: voltar é decisão escrita, com a medição refeita.
+   */
+  desligadoEm?: number;
   abertas: PosicaoRobo[];
   /** As encerradas, as mais recentes primeiro. */
   fechadas: TradeRobo[];
@@ -2152,6 +2161,7 @@ export function decidir(
   regime?: RegimeDoMercado,
 ): PosicaoRobo[] {
   sairPorPosto(e, linhas, precoDe, quando, custoExtra);
+  if (e.desligadoEm !== undefined) return [];
   // A queimada que o tempo soltou: depois da janela inteira, o ranking já é todo de depois da saída.
   if (e.queimadas) e.queimadas = e.queimadas.filter((q) => q.ate > quando);
   const abertas: PosicaoRobo[] = [];

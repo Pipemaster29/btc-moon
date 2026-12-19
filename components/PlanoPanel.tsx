@@ -188,6 +188,35 @@ export function EstrategiaAoVivo({ tela }: { tela: TelaAlavancada }) {
         </p>
       )}
 
+      <div className="mt-5 max-w-3xl space-y-2 text-sm text-black/75 dark:text-white/75 border-t border-black/10 dark:border-white/10 pt-4">
+        <p className="font-medium text-black/85 dark:text-white/85">O guia de IA de 19/12 aplicado a esta estratégia</p>
+        <p>
+          <strong>O nível de desligar já está escrito na regra.</strong>{" "}
+          {ci.ancora.tipo === "fundo" ? (
+            <>
+              O fundo confirmado é {usd(ci.ancora.preco)} ({dia(ci.ancora.t)}): um fechamento diário abaixo dele é “fundo falso”, a estratégia vende tudo e a
+              busca do fundo recomeça
+              {preco !== null && <>, hoje a {pct(1 - ci.ancora.preco / preco)} abaixo do preço</>}. Não se negocia com ele depois.
+            </>
+          ) : (
+            <>Depois da compra, um fechamento diário abaixo do fundo confirmado é “fundo falso”: a estratégia vende tudo e a busca recomeça.</>
+          )}{" "}
+          A liquidação fica bem abaixo disso, e o corte (a 3ª conta) é a trava dentro da corretora.
+        </p>
+        <p>
+          <strong>O tamanho pela volatilidade (regra 13) foi medido e não entrou.</strong> A fração da compra vezes 60% ao ano (a mediana do BTC desde 2014,
+          escolhida antes) ÷ a volatilidade de 60 dias, entre 0,5x e 1,5x: na sem escada, de US$ 0,79 para 1,08 mi desde 12/2018 com as datas aprendidas e
+          melhor nas 8 colunas. Mas o ganho é de UMA compra (01/2023, com a volatilidade em 30% ao ano, a posição 1,5x maior); só encolhendo (teto 1x) ela
+          perde em quase todas, e com as datas da aba Bitcoin 5 das 9 variações rendem menos que a fração fixa. Na compra de 09/12 a volatilidade estava em
+          ~58%: o tamanho seria praticamente o mesmo.
+        </p>
+        <p>
+          <strong>O que não se aplica aqui: a faixa do ao vivo.</strong> A estratégia faz uma compra e uma venda por ciclo — são três ciclos inteiros. O guia
+          pede ~1.100 operações para um t de 2 e ~620 para notar uma vantagem sumindo; aqui isso levaria séculos. O juiz é o próximo ciclo inteiro, e a regra
+          que vale para ele está registrada antes (<code>docs/preregistro-ciclo.md</code>).
+        </p>
+      </div>
+
       <p className={`${NOTA} mt-4 max-w-3xl`}>
         O que isto não é: previsão. As datas aprendidas abriram a busca do topo de 2021 depois da queda, e são três ciclos. Nas 8 colunas medidas (as duas
         agendas, desde 01/2017 e desde 12/2018, o financiamento e o custo em dobro), a sem escada nunca foi liquidada; a versão só com os aportes não foi com o

@@ -359,8 +359,14 @@ if (decidem.length > 0) {
   } else {
     linhas.sort((a, b) => a.symbol.localeCompare(b.symbol));
     const novas: PosicaoRobo[] = [];
+    const niveis = await niveisDeDesligar();
     for (const e of decidem) {
       if (e.ultimaDecisao !== null) e.diasPerdidos += Math.max(0, Math.round((hoje - e.ultimaDecisao) / DIA) - 1);
+      const nivel = niveis.get(e.id);
+      if (e.desligadoEm === undefined && nivel !== undefined && e.quedaMaxima <= nivel) {
+        e.desligadoEm = agora;
+        console.log(`robôs: ${e.nome} DESLIGADO — queda máxima ${(e.quedaMaxima * 100).toFixed(1)}% passou do nível ${(nivel * 100).toFixed(1)}%; não abre posição nova`);
+      }
       const abertas = decidir(e, linhas, (s) => precos.get(s), agora, manipuladas);
       abertasAgora.set(e.id, abertas.length);
       novas.push(...abertas);
@@ -368,6 +374,26 @@ if (decidem.length > 0) {
     decidiu = true;
     await medirLivro(novas);
   }
+}
+
+/**
+ * O nível de desligar de cada robô (`EstadoRobo.desligadoEm`): a ponta de baixo
+ * do intervalo de 95% da queda máxima no bootstrap de `data/robos-medicao.json`,
+ * que mora no `main` e vem no checkout. Sem o arquivo ou sem a ficha, o robô
+ * não tem nível — "não li" não desliga ninguém.
+ */
+async function niveisDeDesligar(): Promise<Map<string, number>> {
+  const niveis = new Map<string, number>();
+  try {
+    const m = JSON.parse(await readFile("data/robos-medicao.json", "utf8"));
+    for (const f of m?.quant?.fichas ?? []) {
+      const q = f?.intervalo?.queda?.[0];
+      if (typeof f?.id === "string" && Number.isFinite(q) && q < 0) niveis.set(f.id, q);
+    }
+  } catch {
+    console.log("robôs: sem data/robos-medicao.json — nenhum robô tem nível de desligar nesta rodada");
+  }
+  return niveis;
 }
 
 /**

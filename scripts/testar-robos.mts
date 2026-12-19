@@ -195,6 +195,18 @@ console.log("\nfinanciamento");
   confere("vendido paga a negativa (o caso das manipuladas)", q.funding > 0 && perto(q.funding, q.nocional * 0.02), `${q.funding.toFixed(4)}`);
 }
 
+// ------------------------------------------------------------------ o robô desligado
+console.log("\no robô desligado");
+{
+  const linhas = Array.from({ length: 10 }, (_, n) => ({ symbol: `M${n}USDT`, retorno: { 30: n / 10, 14: -n / 10, 45: n / 10 }, volume: 50e6, idadeDias: 100 }) as LinhaRanking);
+  const ligado = estado();
+  const abre = decidir(ligado, linhas, () => 1, T0).length;
+  const e = estado();
+  e.desligadoEm = T0;
+  const n = decidir(e, linhas, () => 1, T0).length;
+  confere("desligado não abre posição nova (ligado abre)", abre > 0 && n === 0 && e.abertas.length === 0, `ligado ${abre}, desligado ${n}`);
+}
+
 // ------------------------------------------------------------------ a seleção
 console.log("\na seleção do dia");
 function linha(symbol: string, r30: number | null, r14: number | null, volume = 50e6, idadeDias: number | null = 100): LinhaRanking {
