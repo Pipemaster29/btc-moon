@@ -19,7 +19,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { CAPITAL_ROBO, DIA, escalaDoTamanho, margemTotal, type ArquivoRobos, type EstadoRobo } from "@/lib/robos";
-import { faixaDeRetornos } from "@/lib/quant";
+import { faixaDeRetornos, posicaoNaMedicao } from "@/lib/quant";
 import CurvaRobos, { CORES_ROBOS, type Ponto, type SerieRobo } from "./CurvaRobos";
 import { CURTO, MOTIVO, corDe, dataHora, fracao, pct, tom, usd } from "./robosFormato";
 import { marcada, useRobosMarcados } from "./robosVivo";
@@ -130,7 +130,7 @@ export default function RobosAoVivo({
 }: {
   arquivo: ArquivoRobos | null;
   /** A curva medida de cada robô (01/2024–09/2026): é dela que sai a faixa de cada cartão. */
-  medidas: { id: string; curva: Ponto[] }[];
+  medidas: { id: string; curva: Ponto[]; desligarEm?: number | null }[];
   /** A curva da carteira do painel, para entrar como contexto no ao vivo. */
   carteira?: Ponto[];
 }) {
@@ -196,6 +196,11 @@ export default function RobosAoVivo({
           const dias = Math.floor((Math.max(vivo.em ?? 0, e.atualizadoEm) - e.comecouEm) / DIA);
           const medido = medidas.find((m) => m.id === e.id);
           const faixa = medido ? faixaDeRetornos(medido.curva, dias) : null;
+          const posicao = medido ? posicaoNaMedicao(medido.curva, dias, ret) : null;
+          const desligar = medido?.desligarEm ?? null;
+          // A queda de agora contra o pico, com a marcação ao vivo; a máxima fica como estava gravada.
+          const quedaAgora = e.pico > 0 ? Math.min(0, patrimonio / Math.max(e.pico, patrimonio) - 1) : 0;
+          const passou = desligar !== null && Math.min(quedaAgora, e.quedaMaxima) <= desligar;
           return (
             // O número em cima e a descrição embaixo: com ela em cima, o
             // patrimônio de cada cartão caía numa altura diferente, conforme o
@@ -237,6 +242,34 @@ export default function RobosAoVivo({
                 </p>
               ) : (
                 medido && <p className="text-xs text-black/40 dark:text-white/40 mt-2">a faixa medida aparece com um dia inteiro ao vivo</p>
+              )}
+              {posicao && (
+                <p
+                  className="text-xs text-black/60 dark:text-white/60 tabular-nums"
+                  title="Quantas janelas da medição, do mesmo tamanho que a idade do ao vivo, terminaram com retorno igual ou pior. Nenhuma: o ao vivo está fora de tudo que a medição viu."
+                >
+                  pior janela medida: {pct(posicao.pior)} ·{" "}
+                  {posicao.piores === 0 ? (
+                    <strong className="font-medium text-[#d95926] dark:text-[#eb6834]">ao vivo pior que todas as {posicao.janelas.toLocaleString("pt-BR")}</strong>
+                  ) : (
+                    <>ao vivo no percentil {Math.max(1, Math.round((100 * posicao.piores) / posicao.janelas))}</>
+                  )}
+                </p>
+              )}
+              {desligar !== null && Number.isFinite(desligar) && (
+                <p
+                  className="text-xs text-black/60 dark:text-white/60 tabular-nums"
+                  title="O nível de desligar, escrito em 19/12: a ponta de baixo do intervalo de 95% da queda máxima no bootstrap da medição. Passar dele é o robô fora do que a medição admite, e ele para de abrir posição."
+                >
+                  desliga com queda de {pct(desligar)} ·{" "}
+                  {e.desligadoEm !== undefined ? (
+                    <strong className="font-medium text-[#d95926] dark:text-[#eb6834]">desligado em {new Date(e.desligadoEm).toLocaleDateString("pt-BR", { timeZone: "UTC" })}: não abre posição nova</strong>
+                  ) : passou ? (
+                    <strong className="font-medium text-[#d95926] dark:text-[#eb6834]">passou do nível: desliga na próxima rodada</strong>
+                  ) : (
+                    <>agora {pct(quedaAgora)}, faltam {Math.abs((desligar - quedaAgora) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1, minimumFractionDigits: 1 })} p.p.</>
+                  )}
+                </p>
               )}
               <p className="text-xs text-black/45 dark:text-white/45 mt-auto pt-3">{e.descricao}</p>
             </div>
