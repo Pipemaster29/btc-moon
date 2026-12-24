@@ -420,6 +420,31 @@ no código, com número:
   aplica ao ciclo: uma compra por ciclo, e o guia pede ~1.100 operações para um
   t de 2. Notícia como nota (regras 01–03) fica de fora: pede chave de API.
 
+- **A revisão geral: três defeitos no ao vivo, nenhum olhar-o-futuro, e os dois
+  meses novos perderam nos cinco robôs (24/12), a pedido: "revise o código, as
+  análises, as decisões [...] deixando eles reais para serem replicados".**
+  Defeitos: (1) as rotas ao vivo serviam o preço da ÚLTIMA visita com a hora de
+  agora (armadilha nº 11) — foi ele que pôs o Momento a −47,1% em 19/12, quando
+  estava em −40,6%; (2) pela mesma porta, na primeira hora depois das 00h UTC uma
+  vela lida às 23h50 passava por fechada nas páginas do BTC; (3) o robô ao vivo não
+  via o RESTO DA HORA da entrada: em 268 entradas do Momento, uma, a IRYS de 24/10,
+  caiu 25,1% nela e voltou — o stop teria executado, e o robô saiu a −5,8% (~US$ 8 a
+  mais). `velaDaEntrada` a lê em velas de 1 minuto; as entradas antigas não foram
+  refeitas. O que está certo: cortar a série em 60 datas não muda nada antes do
+  corte em 12 modelos do BTC (`npm run testar-causal`); de 08/10 a 30/11 o motor
+  reproduz o ao vivo (Momento −23,4% contra −21,3%, Fluxo +2,5% contra +3,4%); e a
+  régua de custo cobra 0,115% por lado onde o livro lido na entrada mais a taxa dá
+  0,072%, em 253 entradas — fica, porque o livro da SAÍDA por stop ninguém leu.
+  Em 10–11/2026, que nenhuma escolha viu, com o BTC a −28,7%: Momento −25,5%, Turbo
+  −30,4%, Caça-monstra −21,4%, Fluxo −1,9%, grandes −2,2%, o fundo −9,8%. O Sharpe do
+  Momento na janela inteira vai de 2,54 a 2,28 e o deflacionado de 92% a 85%; o do
+  fundo, de 2,85 a 2,60 — ele segue o melhor por risco. E não escolher a janela
+  (nove subcontas iguais, `docs/preregistro-conjunto.md`) REPROVOU: em tempo real a
+  queda é menor (−39,2% contra −42,5%) e o Sharpe também (2,41 contra 2,55 do
+  walk-forward). Nenhuma regra mudou, nem o nível de desligar: a revisão grava em
+  `data/robos-revisao.json`, à parte, porque regravar a medição mudaria o nível.
+  `npm run medir-robos -- --conjunto [robos.json]`.
+
 Se você for propor algo novo, meça primeiro. Se não der para medir, escreva que
 não deu.
 
@@ -448,6 +473,8 @@ npm run medir-alavancado    # a conta alavancada: a grade, os dois robôs, os in
 npm run plano-alerta # o alerta da estratégia de 2026 (perto de comprar / comprou) pelo Telegram → data/plano-alerta.json (no workflow, dentro do retrato)
 npm run medir-plano  # o plano de 07/12 (60% a 3x, escada na reserva, vendida de 0,5x): contas, afirmação, grade e corte → data/plano-medicao.json (à mão, no main)
 npm run dados        # traz para data/ os dados vivos do robô (branch `dados`)
+npm run testar-causal # os 12 modelos do BTC não olham o futuro: a série cortada em 60 datas não muda o passado (lê a Bitstamp)
+npm run testar-janela # a leitura ao vivo não serve preço velho (`-- --rota` contra a aplicação rodando)
 ```
 
 Não há chave, `.env` nem banco. O estado inteiro mora em `data/` — e **os arquivos
@@ -672,6 +699,7 @@ deles e as posições dos robôs no fim de tudo.
 | `lib/planoCiclo.ts` | o plano de 07/12 sobre o motor alavancado: a fração comprada na compra parada do ciclo, a escada na reserva (limitadas armadas no fechamento da maior alta, a partir da vela seguinte à entrada), a vendida na venda do ciclo, a guarda e o corte (`simularPlano`), as fases de 07/12 à noite (`acumulacaoDias`, a escada só nos primeiros dias depois da compra; `piso`, nenhuma compra com a liquidação acima da menor mínima desde a saída; `aporteAVista`, parte do aporte em BTC fora da conta, que sobrevive à liquidação; `FASES_DO_PLANO`), a hipótese da compra parada (`seComprarNaParada`) e a grade (`gradeDoPlano`). A liquidação é a mesma `precoDeLiquidacao`. **Puro e sem `node:`** |
 | `components/PlanoPanel.tsx` | o plano na aba Alavancada: a estratégia do ciclo de 2026 ao vivo (`EstrategiaAoVivo`, com `AlertaDaEstrategia`, a carteira do zero `CarteiraDoZero` e a assinatura `useVelaPerp` de `components/velaPerpViva.ts`, a mesma do `VelaPerpAoVivo`), hoje, o dinheiro das contas, a liquidação de cada uma sobre o preço (`PrecoLiquidacao` com `rotulos`), a afirmação de 19/12/2018, a medição, as fases (`PlanoFases`) e as operações com o motivo |
 | `lib/perpetuoBtc.ts` | a leitura do perpétuo BTCUSDT da Binance, sem chave: velas do negociado e da marcação e o financiamento somado por dia, mais a vela de hoje (`lerPerpetuoBtc`); o download inteiro e a página usam a mesma. **Puro e sem `node:`** |
+| `lib/janela.ts` | a validade de toda leitura ao vivo: `naJanela(segundos)` põe a janela do relógio na chave do cache do Next, e `lidoEm` tira a hora da FONTE do cabeçalho `Date`. **Leitura ao vivo nova usa as duas** (armadilha nº 11) |
 | `components/AlavancadaPanel.tsx`, `PrecoLiquidacao.tsx`, `VelaPerpAoVivo.tsx` | a aba: o que o robô faz hoje, o dinheiro desde 2017 (`CurvaCiclo`), os outros inícios, o DCA 3x com o preço contra a liquidação, as regras de cada ano, os ataques, as operações com o motivo e o que é real; e a vela de hoje ao vivo contra as ordens no livro |
 | `lib/pancadas.ts` | as PANCADAS de uma moeda (fechamento ≥ +50% em 7 dias): a forma (assimetria, agrupamento, a parte da alta que vem delas) e o teste de comprar depois, com o ataque por mês; e acumular à vista com a venda na pancada (`acumularAVista`: o aporte do mês a mercado, a venda decidida no fechamento da pancada na abertura seguinte, a recompra por limitada, em 12 aportes ou nunca, e `eventos` para o sorteio). `npm run testar-pancadas` trava os casos. **Puro e sem `node:`** |
 | `scripts/estudar-moeda.mts`, `components/EstudoMoedaPanel.tsx` | o estudo de uma moeda no ciclo do BTC (`npx tsx scripts/estudar-moeda.mts HBAR` → `data/estudo-hbar.json`) e o painel dele na aba Bitcoin, com o livro de ordens da moeda nas datas do BTC e a venda na pancada (`VendaNaPancada`) |
@@ -719,6 +747,7 @@ vesting, estudos) ficam no `main`: a página os lê do disco do build.
 | `data/carteira.json` | a carteira, com a tabela de regimes e a curva do regime anterior em `comparacao` — a tela desenha as duas | `npm run carteira` |
 | `data/robos.json` | **do robô, na branch `dados`**: o estado de cada robô — caixa, posições com o stop, o rastro e a saída por posto de cada uma, a metade de hedge dos pares do Fluxo (e o custo do livro de ofertas na entrada), encerradas, curva, último dia decidido. É estado incremental, não recálculo: perder o arquivo recomeça os robôs, e por isso o script **não grava** quando o arquivo existe e não se lê | `npm run robos` |
 | `data/robos-medicao.json` | a medição dos robôs de 01/2024 a 09/2026 — janelas, trimestres, sem a melhor e sem as 5 melhores, curva diária — e a mesa de risco (`quant`): fichas com intervalo, correlações, as grades com PBO, deflacionado e walk-forward, a capacidade e o fundo. Fica no `main`, gerado à mão | `npm run medir-robos` |
+| `data/robos-revisao.json` | a revisão de 24/12: os robôs e o fundo em 10–11/2026 e o conjunto das nove janelas. À parte da medição para não mexer no nível de desligar. Fica no `main`, gerado à mão | `npm run medir-robos -- --conjunto` |
 | `data/baleias-hl.json` | **do robô, na branch `dados`**: a leitura das baleias de agora, moeda a moeda, com o universo de contas, as espertas e a posição de cada conta lida em unidades (`unidades`) — o fluxo da leitura seguinte compara só as contas lidas nas duas, ao preço de agora (`fluxoEntre`) | `npm run baleias` |
 | `data/baleias-hl-AAAA-MM.jsonl` | **do robô, na branch `dados`**: a primeira leitura de cada dia UTC, uma linha por moeda. **É o teste sem viés**: a medição de `medir-baleias` escolhe as contas pelo ranking de hoje, e este histórico não | idem |
 | `data/baleias-hl-contas-AAAA-MM.jsonl` | **do robô, na branch `dados`**: a mesma leitura diária CONTA A CONTA, uma linha por dia — a posição de cada conta lida em unidades, as espertas e o preço de cada moeda. É dela que o juiz tira o fluxo de 3 dias: o histórico por moeda soma o universo inteiro de cada dia e não sabe quem estava nas duas datas | idem |
@@ -933,8 +962,10 @@ e no README; aqui fica o que não pode ser quebrado.
   vivo): fica ao lado de `custoLado` para conferir a régua, que cobrou de 3 a 7
   vezes o livro numa tarde de 08/10. A régua só muda com amostra na hora da
   entrada, que é o que esse campo junta.
-- **A vela da entrada fica de fora** no ao vivo (`v.t < p.abertaEm`): ela tem os
-  minutos de antes da posição existir.
+- **A vela de 1 h da entrada fica de fora no ao vivo, e o resto dela não**
+  (`velaDaEntrada`, 24/12): a de 1 h tem os minutos de antes da posição existir,
+  então os de depois vêm em velas de 1 minuto. Sem conseguir lê-los, a posição
+  espera a rodada seguinte.
 - **O rastro de uma vela é o que estava parado quando ela abriu** — a máxima da
   própria vela só vale da seguinte em diante, como na carteira.
 - **"Não consegui" não vira "não achei".** Sem lista de símbolos ou sem preço, a
@@ -1398,6 +1429,27 @@ contra um remoto falso com clone raso, como o do Actions, antes de entrar:
 
 Uma branch com código junto teria de receber merge do `main`, e o token do Actions
 não pode empurrar commit que mexa em `.github/workflows/`. Por isso órfã.
+
+### 11. `revalidate` numa rota dinâmica serve o velho primeiro
+
+O `next.revalidate` do Next, fora da geração estática, devolve a resposta VENCIDA
+e busca a nova em segundo plano. Com visitas a cada 15 s isso são 15 s de atraso;
+na primeira visita depois de horas são horas — e as rotas carimbavam `Date.now()`
+nela. Visto em 19/12: a página mostrou preços de 10/12 com a hora de agora. E a
+resposta ainda dentro da validade pode atravessar a meia-noite UTC: a vela de
+ontem, lida às 23h50, chegava como fechada com o preço das 23h50.
+
+`naJanela` (`lib/janela.ts`) põe o número da janela do relógio num cabeçalho, que
+faz parte da chave: janela nova é chave nova, sem velho para servir, e nenhuma
+janela atravessa a meia-noite. A hora ao lado do preço é a da fonte, não a nossa.
+
+E a PÁGINA inteira tem o mesmo defeito, uma camada acima: a Vercel serve a cópia
+vencida ao primeiro visitante e monta a nova em segundo plano (`x-vercel-cache:
+STALE`, 24/12). Depois de dias sem visita, eram as posições daqueles dias com o
+preço de agora. `Pagina` leva a hora da montagem e `components/Frescor.tsx` pede a
+página de novo quando ela chega velha, ou quando a aba volta a ser vista depois
+de vencer, dizendo a idade enquanto espera. Página com `revalidate` diferente de
+300 passa `validade`.
 
 ---
 

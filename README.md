@@ -1817,6 +1817,13 @@ vigia, e a página os lê de lá pelo GitHub raw; o `main` só recebe código.
 
 Nenhuma regra nova vai para o Telegram sem passar pelo `replay` antes.
 
+A revisão de 24/12 deixou mais dois: `npm run testar-causal` corta a série do BTC
+em 60 datas e confere que nada antes do corte muda, nos 12 modelos do ciclo e da
+conta alavancada (nenhum olha o futuro; lê a Bitstamp), e `npm run testar-janela`
+trava a validade das leituras ao vivo (nenhuma serve preço velho). E
+`npm run medir-robos -- --conjunto` mede os robôs nos meses que nenhuma regra viu:
+outubro e novembro de 2026 deram prejuízo nos cinco.
+
 Cinco portões, que saem com erro quando algum caso falha: `npm run
 testar-carteira` (casos-limite da carteira, sem rede), `npm run testar-robos` (o
 motor dos robôs, sem rede), `npm run testar-quant` (a estatística da mesa de risco

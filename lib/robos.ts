@@ -1369,6 +1369,37 @@ export interface VelaRobo {
   c: number;
 }
 
+/**
+ * O RESTO DA HORA DA ENTRADA, numa vela só, feita das velas de 1 minuto que
+ * abriram DEPOIS da posição existir.
+ *
+ * Até 24/12 essa hora ficava inteira de fora no ao vivo — a vela de 1 h tem os
+ * minutos de antes da posição —, e o motor da medição, que entra na abertura
+ * dela, a via. Medido nas 268 entradas do Momento ao vivo: uma, a IRYS de 24/10,
+ * caiu 25,1% dentro dessa hora, voltou, e saiu horas depois a −5,8%. A ordem
+ * parada teria executado; o robô estava mostrando um stop que ninguém teria.
+ *
+ * `t` é o da posição, para o financiamento cobrado antes dela continuar de
+ * fora. Sem nenhum minuto inteiro depois da entrada, nulo.
+ */
+export function velaDaEntrada(minutos: readonly VelaRobo[], abertaEm: number): VelaRobo | null {
+  const fim = Math.floor(abertaEm / HORA) * HORA + HORA;
+  const ms = minutos.filter((m) => m.t >= abertaEm && m.t < fim && m.o > 0 && m.h > 0 && m.l > 0 && m.c > 0).sort((a, b) => a.t - b.t);
+  if (ms.length === 0) return null;
+  let h = -Infinity;
+  let l = Infinity;
+  for (const m of ms) {
+    h = Math.max(h, m.h);
+    l = Math.min(l, m.l);
+  }
+  return { t: abertaEm, o: ms[0].o, h, l, c: ms[ms.length - 1].c };
+}
+
+/** A abertura da primeira vela de 1 h que a posição ainda não andou; a da entrada, se nem ela andou. */
+export function proximaVela(p: Pick<PosicaoRobo, "ultimaVela" | "abertaEm">): number {
+  return p.ultimaVela > 0 ? Math.floor(p.ultimaVela / HORA) * HORA + HORA : Math.floor(p.abertaEm / HORA) * HORA;
+}
+
 /** Uma cobrança de financiamento: o instante e a taxa POR PERÍODO, como a Binance publica. */
 export interface Cobranca {
   t: number;
@@ -2380,6 +2411,30 @@ export async function getRobos(): Promise<ArquivoRobos | null> {
     120,
   );
   return g?.dado ?? null;
+}
+
+/** Retorno, Sharpe ANUAL e queda máxima diária de uma janela. */
+export interface ResumoDeJanela {
+  retorno: number;
+  sharpe: number;
+  quedaMaxima: number;
+}
+
+/**
+ * A revisão de 24/12 (`npm run medir-robos -- --conjunto`, `data/robos-revisao.json`):
+ * as regras publicadas em 10–11/2026, que nenhuma escolha viu, e o conjunto das
+ * nove janelas (`docs/preregistro-conjunto.md`). À parte da medição de propósito:
+ * o nível de desligar sai de `robos-medicao.json`, e regravá-lo mudaria o nível.
+ */
+export interface RevisaoRobos {
+  geradoEm: number;
+  ate: number;
+  novaDesde: number;
+  tentativas: number;
+  deflacionadoMomento: number;
+  robos: { id: string; inteira: ResumoDeJanela; nova: ResumoDeJanela }[];
+  btcNova: ResumoDeJanela;
+  conjunto: { passou: boolean; inteira: ResumoDeJanela; tempoReal: ResumoDeJanela; walkForward: ResumoDeJanela; nova: ResumoDeJanela };
 }
 
 /** A medição gravada à mão por `npm run medir-robos`, que mora no `main`. */

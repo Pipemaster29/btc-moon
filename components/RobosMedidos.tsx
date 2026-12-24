@@ -11,7 +11,8 @@
  * mesmas ressalvas, achadas pelo assunto.
  */
 
-import { CAPITAL_ROBO, TAXA, type ArquivoRobos, type Medicao, type MedicaoRobo } from "@/lib/robos";
+import revisaoGravada from "@/data/robos-revisao.json";
+import { CAPITAL_ROBO, TAXA, type ArquivoRobos, type Medicao, type MedicaoRobo, type RevisaoRobos } from "@/lib/robos";
 import CurvaRobos, { type SerieRobo } from "./CurvaRobos";
 import { CURTO, corDe, fracao, nomeDe, pct, tom, usd } from "./robosFormato";
 
@@ -44,6 +45,68 @@ function LinhaMedicao({ m, nome, referencia }: { m: MedicaoRobo; nome: string; r
         )}
       </td>
     </tr>
+  );
+}
+
+/**
+ * Os meses que nenhuma regra viu, ANTES da curva: a medição vai até 09/2026, e
+ * mostrar só ela depois de dois meses ruins seria esconder a primeira prova
+ * de verdade.
+ */
+function MesesNovos({ r, medicao, robos }: { r: RevisaoRobos; medicao: Medicao; robos: ArquivoRobos["robos"] }) {
+  const fundo = medicao.quant?.fundo;
+  // O Sharpe deflacionado do Momento pelas tentativas da pesquisa, como estava na medição.
+  const dsrAntes = medicao.quant?.validacao.find((v) => v.id === "momento")?.deflacionado.at(-1)?.dsr;
+  const antes = (id: string) => (id === "fundo" ? fundo?.linhas[0]?.sharpe : medicao.robos.find((m) => m.id === id)?.linhas[0].sharpe);
+  return (
+    <section className="rounded-xl border border-black/10 dark:border-white/10 p-5">
+      <h2 className="text-sm font-semibold">Outubro e novembro de 2026: os meses que nenhuma regra viu</h2>
+      <p className="text-xs text-black/60 dark:text-white/60 mt-1.5 leading-relaxed">
+        As regras foram escolhidas com dado até 09/2026. No mesmo motor, os dois meses seguintes deram <strong>prejuízo nos
+        cinco robôs</strong>, com o BTC parado em {pct(r.btcNova.retorno)}. O robô ao vivo e o motor batem (a diferença é de 1 a 4
+        pontos): a perda é da estratégia, não de defeito. Dois meses não derrubam nem provam uma regra de quase três anos, mas é a única
+        parte daqui que não foi escolhida depois de ver.
+        {dsrAntes !== undefined && (
+          <>
+            {" "}
+            A chance de o Sharpe do Momento não ser sorte da escolha, descontadas {r.tentativas} tentativas, vai de{" "}
+            {pct(dsrAntes, 0).replace("+", "")} para {pct(r.deflacionadoMomento, 0).replace("+", "")}; a régua de quem põe
+            dinheiro é 95%.
+          </>
+        )}
+      </p>
+      <div className="overflow-x-auto mt-3">
+        <table className="w-full min-w-[30rem] text-xs tabular-nums whitespace-nowrap">
+          <thead className="text-black/40 dark:text-white/40">
+            <tr className="text-left">
+              <th className="py-1 pr-3 font-normal">robô</th>
+              <th className="py-1 pr-3 font-normal text-right">10–11/2026</th>
+              <th className="py-1 pr-3 font-normal text-right">queda nos dois meses</th>
+              <th className="py-1 pr-3 font-normal text-right">Sharpe até 09/2026</th>
+              <th className="py-1 font-normal text-right">Sharpe com eles</th>
+            </tr>
+          </thead>
+          <tbody>
+            {r.robos.map((x) => (
+              <tr key={x.id} className="border-t border-black/5 dark:border-white/5">
+                <td className="py-1.5 pr-3">{x.id === "fundo" ? "Fundo (Momento + Fluxo)" : nomeDe(x.id, robos)}</td>
+                <td className={`py-1.5 pr-3 text-right ${tom(x.nova.retorno)}`}>{pct(x.nova.retorno)}</td>
+                <td className="py-1.5 pr-3 text-right">{pct(x.nova.quedaMaxima)}</td>
+                <td className="py-1.5 pr-3 text-right">{antes(x.id)?.toFixed(2) ?? "—"}</td>
+                <td className="py-1.5 text-right">{x.inteira.sharpe.toFixed(2)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-black/60 dark:text-white/60 mt-3 leading-relaxed">
+        <strong>E não escolher a janela ajuda?</strong> Nove subcontas do Momento, uma para cada par de janelas, em vez da melhor
+        delas, com o critério escrito antes: {r.conjunto.passou ? "passou" : "reprovou"}. A queda em tempo real é menor (
+        {pct(r.conjunto.tempoReal.quedaMaxima)} contra {pct(r.conjunto.walkForward.quedaMaxima)}), mas o Sharpe também (
+        {r.conjunto.tempoReal.sharpe.toFixed(2)} contra {r.conjunto.walkForward.sharpe.toFixed(2)}), e nos dois meses novos ele
+        perde {pct(r.conjunto.nova.retorno).replace("−", "")}. A regra publicada não mudou.
+      </p>
+    </section>
   );
 }
 
@@ -97,6 +160,7 @@ export default function RobosMedidos({ arquivo, medicao }: { arquivo: ArquivoRob
 
   return (
     <div className="flex flex-col gap-6">
+      <MesesNovos r={revisaoGravada as RevisaoRobos} medicao={medicao} robos={robos} />
       <section className="rounded-xl border border-black/10 dark:border-white/10 p-5">
         <CurvaRobos
           series={series}

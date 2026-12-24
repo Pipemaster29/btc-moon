@@ -97,6 +97,12 @@ export function EstrategiaAoVivo({ tela }: { tela: TelaAlavancada }) {
           <strong>
             {rec.estado.fase === "comprado" ? "Já comprou." : comprou ? "Comprou hoje, dentro da vela." : "Ainda não comprou."}
           </strong>{" "}
+          {rec.estado.fase === "comprado" && ci.ultimaCompra && (
+            <>
+              Comprou em {dia(ci.ultimaCompra.t)}, a {usd(ci.ultimaCompra.preco)} na Bitstamp, e segura. Agora só duas coisas a tiram: um fechamento diário
+              abaixo de {usd(ci.ancora.preco)} (o fundo era falso, vende tudo) ou a busca do topo, que abre em {dia(ci.abre)}.
+            </>
+          )}
           {ci.ultimaVenda && rec.estado.fase !== "comprado" && (
             <>
               A estratégia vendeu tudo no sinal de topo de {dia(ci.ultimaVenda.t)} ({usd(ci.ultimaVenda.preco)} na Bitstamp) e está vendida em 0,5x desde
@@ -120,8 +126,18 @@ export function EstrategiaAoVivo({ tela }: { tela: TelaAlavancada }) {
       <div className="mt-4">
         <CarteiraDoZero zero={es.doZero} inicial={tela.hoje} />
         <p className={`${NOTA} mt-2 max-w-3xl`}>
-          Começando hoje, a carteira fica em dólar até a compra parada: a vendida de 0,5x só abre no sinal de topo, e o deste ciclo foi em{" "}
-          {ci.ultimaVenda ? dia(ci.ultimaVenda.t) : "outubro de 2025"}. Quem entra agora não pega a queda; entra na compra.
+          {rec.estado.fase === "comprado" ? (
+            <>
+              Esta carteira começou em dólar e entrou na compra parada
+              {ci.ultimaCompra && <> de {dia(ci.ultimaCompra.t)}</>}, sem pegar a queda antes dela. Quem começasse hoje não teria ordem nenhuma: a regra só
+              compra na busca do fundo, e entrar no meio do caminho não foi medido.
+            </>
+          ) : (
+            <>
+              Começando hoje, a carteira fica em dólar até a compra parada: a vendida de 0,5x só abre no sinal de topo, e o deste ciclo foi em{" "}
+              {ci.ultimaVenda ? dia(ci.ultimaVenda.t) : "outubro de 2025"}. Quem entra agora não pega a queda; entra na compra.
+            </>
+          )}
         </p>
       </div>
 

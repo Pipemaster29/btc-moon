@@ -20,6 +20,7 @@
  * continuam vindo da Gate, e é só para isso que ela serve agora.
  */
 
+import { lidoEm, naJanela } from "./janela";
 import { comLimite } from "./limite";
 
 const BASE = "https://www.binance.com";
@@ -67,7 +68,7 @@ async function pegar<T>(caminho: string): Promise<T[]> {
   try {
     const res = await fetch(`${BASE}${caminho}`, {
       signal: AbortSignal.timeout(15_000),
-      next: { revalidate: 120 },
+      ...naJanela(120),
     });
     if (!res.ok) return [];
     const dado = await res.json();
@@ -171,7 +172,7 @@ export async function fundings(): Promise<Map<string, number>> {
   try {
     const res = await fetch(`${BASE}/fapi/v1/premiumIndex`, {
       signal: AbortSignal.timeout(15_000),
-      next: { revalidate: 300 },
+      ...naJanela(300),
     });
     if (!res.ok) return fora;
     const cru = (await res.json()) as { symbol: string; lastFundingRate: string }[];
@@ -202,7 +203,7 @@ export async function intervalosDeFunding(): Promise<Map<string, number> | null>
   try {
     const res = await fetch(`${BASE}/fapi/v1/fundingInfo`, {
       signal: AbortSignal.timeout(15_000),
-      next: { revalidate: 3600 },
+      ...naJanela(3600),
     });
     if (!res.ok) return null;
     const cru = (await res.json()) as { symbol: string; fundingIntervalHours: number }[];
@@ -228,14 +229,16 @@ export async function intervalosDeFunding(): Promise<Map<string, number> | null>
  * retratos — e é ele que a trava de venda do painel consulta —, então vale os
  * 235 KB, que ficam no servidor: o cliente recebe só as moedas da lista.
  *
- * O cache de dez segundos é o que impede que dez abas virem dez requisições: o
- * `next.revalidate` deduplica no servidor, então a cadência para a Binance é uma
- * a cada dez segundos independentemente de quanta gente esteja olhando.
+ * O cache de dez segundos é o que impede que dez abas virem dez requisições: a
+ * janela (`lib/janela.ts`) deduplica no servidor, então a cadência para a Binance
+ * é uma a cada dez segundos independentemente de quanta gente esteja olhando.
  */
 export interface Cotacao {
   preco: number;
   /** Variação de 24h em FRAÇÃO, não em porcento — o resto do projeto é fração. */
   variacao24h: number;
+  /** Quando a Binance respondeu, em milissegundos — e não quando alguém leu o cache. */
+  em: number | null;
 }
 
 export async function cotacoes(): Promise<Map<string, Cotacao>> {
@@ -243,11 +246,12 @@ export async function cotacoes(): Promise<Map<string, Cotacao>> {
   try {
     const res = await fetch(`${BASE}/fapi/v1/ticker/24hr`, {
       signal: AbortSignal.timeout(10_000),
-      next: { revalidate: 10 },
+      ...naJanela(10),
     });
     if (!res.ok) return fora;
     const cru = (await res.json()) as { symbol: string; lastPrice: string; priceChangePercent: string }[];
     if (!Array.isArray(cru)) return fora;
+    const em = lidoEm(res);
     for (const r of cru) {
       const preco = Number(r.lastPrice);
       const variacao = Number(r.priceChangePercent) / 100;
@@ -257,6 +261,7 @@ export async function cotacoes(): Promise<Map<string, Cotacao>> {
         fora.set(r.symbol, {
           preco,
           variacao24h: Number.isFinite(variacao) ? variacao : 0,
+          em,
         });
       }
     }
@@ -271,7 +276,7 @@ export async function precoBinance(symbol: string): Promise<number | null> {
     try {
       const res = await fetch(`${BASE}/fapi/v1/ticker/price?symbol=${symbol}`, {
         signal: AbortSignal.timeout(15_000),
-        next: { revalidate: 120 },
+        ...naJanela(120),
       });
       if (!res.ok) return null;
       const dado = await res.json();
