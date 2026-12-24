@@ -1,3 +1,5 @@
+import { naJanela } from "./janela";
+
 /**
  * Candles históricos de BTC/USD via API pública da Bitstamp.
  *
@@ -67,7 +69,7 @@ function parseCandle(raw: BitstampCandle): Candle {
 
 async function fetchPage(step: number, start: number): Promise<Candle[]> {
   const url = `${BASE_URL}?step=${step}&limit=${MAX_LIMIT}&start=${start}`;
-  const res = await fetch(url, { next: { revalidate: 3600 } });
+  const res = await fetch(url, naJanela(3600));
 
   if (!res.ok) {
     throw new Error(`Bitstamp respondeu ${res.status} para step=${step}`);

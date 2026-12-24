@@ -17,8 +17,8 @@ import { getRobos } from "@/lib/robos";
  * o que faz a tela continuar andando depois disso.
  *
  * DUAS REQUISIÇÕES À BINANCE PARA QUALQUER NÚMERO DE MOEDAS E DE ABAS. Os dois
- * endereços devolvem a praça inteira de uma vez, e o `next.revalidate` de cada
- * um deduplica no servidor — dez abas abertas não viram dez requisições. É por
+ * endereços devolvem a praça inteira de uma vez, e a janela de cache de cada um
+ * (`lib/janela.ts`) deduplica no servidor — dez abas não viram dez requisições. É por
  * isso que a cadência do cliente pode ser de segundos sem abusar de uma API
  * pública que não pede chave.
  *
@@ -29,7 +29,10 @@ import { getRobos } from "@/lib/robos";
  * viagens à Binance. Medido em 04/09 no Next 16.2.12, cinco chamadas seguidas à
  * rota: 1,107s a primeira e 37, 11, 10 e 13 MILISSEGUNDOS as outras; esperando
  * treze segundos, a seguinte volta a 0,672s e a de logo depois a 0,013s. O
- * cache existe e respeita o TTL, então o texto acima vale.
+ * cache existe e deduplica, então o texto acima vale. O que essa medição NÃO viu,
+ * porque só esperou treze segundos: o vencido é SERVIDO enquanto o novo é
+ * buscado, e a primeira visita do dia recebia o preço da última. Por isso a
+ * janela entra na chave do cache desde 24/12.
  *
  * FICA REGISTRADO PORQUE É FRÁGIL: a garantia depende de um comportamento que a
  * documentação nega, e o dia em que ele mudar numa atualização do Next o modo de
@@ -111,7 +114,10 @@ export async function GET() {
     };
   }
 
-  const corpo: RespostaViva = { em: Date.now(), moedas };
+  // A hora da LEITURA, e não a desta resposta: o que veio do cache da janela tem
+  // até dez segundos, e o navegador usa isto para não passar por cima do
+  // WebSocket com preço mais velho (`lib/janela.ts` conta o erro de 24/12).
+  const corpo: RespostaViva = { em: precos.values().next().value?.em ?? Date.now(), moedas };
 
   // Se a Binance não respondeu, isto é um 502 e não um objeto vazio: o cliente
   // precisa distinguir "nenhuma moeda andou" de "não consegui olhar", que é a

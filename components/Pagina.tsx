@@ -6,11 +6,19 @@
  */
 
 import Link from "next/link";
+import Frescor from "./Frescor";
 
-export function Pagina({ children }: { children: React.ReactNode }) {
+/** A hora em que o servidor montou a página: é ela que diz se a cópia guardada pela Vercel chegou velha. */
+const agora = () => Date.now();
+
+/** `validade` é o `revalidate` da página, em segundos: a mais nova que dá para pedir. */
+export function Pagina({ children, validade = 300 }: { children: React.ReactNode; validade?: number }) {
   return (
     <div className="flex flex-col flex-1 bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8 flex flex-col gap-6">{children}</main>
+      <main className="flex-1 max-w-6xl mx-auto w-full px-4 sm:px-6 py-8 flex flex-col gap-6">
+        <Frescor montadaEm={agora()} validade={validade} />
+        {children}
+      </main>
     </div>
   );
 }

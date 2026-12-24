@@ -18,6 +18,7 @@ import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import CvddPanel, { type DadosCvdd } from "@/components/CvddPanel";
 import { ajustesDePotencia, cvddDiario, lerCapitulacoes, multiploDeVolume, precoDoPercentil, resumirTsvDeBlocos, serieParaPotencia, urlDoDia, type LinhaCdd } from "@/lib/sinaisDoFundo";
+import { naJanela } from "@/lib/janela";
 import { getLiquidez } from "@/lib/liquidez";
 
 function formatUsd(value: number): string {
@@ -83,7 +84,7 @@ async function getFinanciamento(): Promise<(t: number) => number> {
  */
 async function getMedo(): Promise<Record<string, number> | null> {
   try {
-    const res = await fetch("https://api.alternative.me/fng/?limit=500&format=json", { next: { revalidate: 3600 } });
+    const res = await fetch("https://api.alternative.me/fng/?limit=500&format=json", naJanela(3600));
     if (!res.ok) return null;
     const j = (await res.json()) as { data?: { value?: string; timestamp?: string }[] };
     const out: Record<string, number> = {};
@@ -113,7 +114,7 @@ async function getCdd(): Promise<{ linhas: LinhaCdd[]; ate: number; aoVivo: numb
     let aoVivo = 0;
     for (let t = linhas.at(-1)![0] + 86_400; t < hoje && aoVivo < 14; t += 86_400) {
       try {
-        const r = await fetch(urlDoDia(t), { next: { revalidate: 3600 } });
+        const r = await fetch(urlDoDia(t), naJanela(3600));
         if (!r.ok) break;
         const d = resumirTsvDeBlocos(gunzipSync(Buffer.from(await r.arrayBuffer())).toString("utf8"), t);
         linhas.push([t, d.cdd, d.vdd, d.preco]);
@@ -279,7 +280,7 @@ export default async function Home() {
 
   return (
     <LivePriceProvider>
-      <Pagina>
+      <Pagina validade={3600}>
           <header>
             <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">Bitcoin</h1>
             <p className="text-black/60 dark:text-white/60 mt-1 mb-3">

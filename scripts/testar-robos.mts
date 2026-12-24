@@ -7,7 +7,8 @@
  *
  * Alguns travam decisões que custaram caro na medição: a perna de janela curta
  * escolher primeiro (a COAI comprada estopava em −25%; vendida, +80%), o rastro
- * só valer da vela seguinte, e a vela da entrada ficar de fora no ao vivo.
+ * só valer da vela seguinte, e a hora da entrada entrar no ao vivo só com os
+ * minutos de depois da posição existir (a IRYS de 24/10 estopou nela, e o robô não viu).
  *
  * Rode com: npm run testar-robos
  */
@@ -42,9 +43,11 @@ import {
   novoEstado,
   patrimonioA,
   percorrer,
+  proximaVela,
   regimeDoMercado,
   selecionar,
   valorDaPosicao,
+  velaDaEntrada,
   type Cobranca,
   type Degrau,
   type EstadoRobo,
@@ -844,6 +847,31 @@ for (const r of ROBOS) {
     fluxo.regras.tamanho === 0.03 && !fluxo.regras.alvoVolatilidade && vendaFluxo.hedge?.symbol === "ETHUSDT" && vendaFluxo.hedge.alavancagem === 2,
     `${fluxo.regras.tamanho * 100}% · ${vendaFluxo.hedge?.symbol}`,
   );
+}
+
+// ------------------------------------------------------------------ a hora da entrada
+console.log("\na hora da entrada, no ao vivo");
+{
+  const MIN = 60_000;
+  const em = T0 + 13 * MIN + 52_000;
+  const m = (n: number, o: number, h: number, l: number, c: number): VelaRobo => ({ t: T0 + n * MIN, o, h, l, c });
+  // O minuto 5 é de antes da posição; o 13 já tinha começado; o 60 é da hora seguinte.
+  const minutos = [m(5, 100, 180, 20, 100), m(13, 100, 170, 30, 100), m(14, 100, 102, 99, 101), m(20, 101, 103, 74, 90), m(59, 90, 96, 90, 95), m(60, 95, 200, 10, 95)];
+  const ve = velaDaEntrada(minutos, em);
+  confere("só os minutos de depois da entrada, até o fim da hora", ve !== null && ve.o === 100 && ve.h === 103 && ve.l === 74 && ve.c === 95 && ve.t === em, JSON.stringify(ve && [ve.o, ve.h, ve.l, ve.c]));
+  confere("entrada no último minuto da hora: sem vela, e não zero", velaDaEntrada([m(59, 1, 1, 1, 1)], T0 + 59 * MIN + 1) === null, "nulo");
+  const cheia = v(0, 100, 180, 20, 95);
+  const e = estado();
+  const p = abrir(e, COMPRA, "IRYSUSDT", 100, em, 100e6, false)!;
+  confere("a posição nova começa pela hora da entrada", proximaVela(p) === T0, String((proximaVela(p) - T0) / HORA));
+  const s = percorrer(p, [ve!, cheia, v(1, 95, 110, 94, 108)], []);
+  confere("a queda de 26% e volta na hora da entrada estopa (o caso IRYS)", s?.motivo === "stop" && perto(s.preco, 75 - ESCORREGADA_STOP * (75 - 74)), `${s?.motivo} ${s?.preco.toFixed(3)}`);
+  const e2 = estado();
+  const p2 = abrir(e2, COMPRA, "BUSDT", 100, em, 100e6, false)!;
+  const s2 = percorrer(p2, [{ ...ve!, l: 90 }, cheia, v(1, 95, 110, 94, 108)], []);
+  confere("sem tocar o stop, segue: a vela cheia é pulada e a seguinte anda", s2 === null && p2.ultimaVela === T0 + HORA && p2.melhor === 110, `${s2?.motivo ?? "aberta"} melhor ${p2.melhor}`);
+  const p3 = { ultimaVela: em, abertaEm: em };
+  confere("depois da hora da entrada, a próxima é a hora cheia", proximaVela(p3) === T0 + HORA, String((proximaVela(p3) - T0) / HORA));
 }
 
 console.log(falhas === 0 ? "\ntodos os casos passaram" : `\n${falhas} caso(s) FALHARAM`);

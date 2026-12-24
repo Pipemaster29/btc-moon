@@ -44,6 +44,7 @@ import {
   marcar,
   novoEstado,
   percorrer,
+  proximaVela,
   type ArquivoRobos,
   type Cobranca,
   type DegrausDaCorretora,
@@ -53,6 +54,7 @@ import {
   type SimboloDaCorretora,
   type TradeRobo,
   type VelaRobo,
+  velaDaEntrada,
 } from "../lib/robos";
 import { escapeMarkdown, sendTelegram, telegramFromEnv } from "../lib/telegram";
 
@@ -162,7 +164,7 @@ const ultimaFechada = Math.floor(agora / HORA) * HORA - HORA;
 const precisam = new Map<string, { desde: number; fundingDesde: number }>();
 for (const e of robos) {
   for (const p of e.abertas) {
-    const proxima = p.ultimaVela > 0 ? p.ultimaVela + HORA : Math.floor(p.abertaEm / HORA) * HORA;
+    const proxima = proximaVela(p);
     if (proxima > ultimaFechada) continue;
     const atual = precisam.get(p.symbol);
     precisam.set(p.symbol, {
@@ -206,6 +208,24 @@ await Promise.all(
   }),
 );
 
+// O resto da hora em que cada posição nova entrou, em velas de 1 minuto
+// (`velaDaEntrada`). Nulo é "não consegui ler", e a posição espera a próxima
+// rodada; vazio é a entrada no último minuto da hora, que não tem o que andar.
+const entradas = new Map<string, VelaRobo[] | null>();
+const chaveDaEntrada = (symbol: string, abertaEm: number) => `${symbol}:${abertaEm}`;
+const novasComHoraFechada = robos.flatMap((e) => e.abertas).filter((p) => p.ultimaVela === 0 && proximaVela(p) <= ultimaFechada);
+await Promise.all(
+  [...new Map(novasComHoraFechada.flatMap((p) => [p.symbol, ...(p.hedge ? [p.hedge.symbol] : [])].map((s) => [chaveDaEntrada(s, p.abertaEm), { s, em: p.abertaEm }] as const))).entries()].map(
+    async ([chave, { s, em }]) => {
+      const fimDaHora = Math.floor(em / HORA) * HORA + HORA;
+      const kl = await pegar<(string | number)[][]>(`/fapi/v1/klines?symbol=${encodeURIComponent(s)}&interval=1m&startTime=${em}&endTime=${fimDaHora - 1}&limit=60`);
+      if (!kl) return entradas.set(chave, null);
+      const v = velaDaEntrada(kl.map((k) => ({ t: Number(k[0]), o: Number(k[1]), h: Number(k[2]), l: Number(k[3]), c: Number(k[4]) })), em);
+      entradas.set(chave, v ? [v] : []);
+    },
+  ),
+);
+
 const fechadasAgora = new Map<string, TradeRobo[]>();
 for (const e of robos) {
   const lista: TradeRobo[] = [];
@@ -213,8 +233,18 @@ for (const e of robos) {
     const caminho = caminhos.get(p.symbol);
     // Par sem as velas do hedge espera inteiro: andar só a metade vendida deixaria o hedge num preço velho.
     const caminhoHedge = p.hedge ? caminhos.get(p.hedge.symbol) : undefined;
-    if (caminho && (!p.hedge || caminhoHedge)) {
-      const s = percorrer(p, caminho.velas, caminho.cobrancas, e, caminhoHedge);
+    // A hora da entrada vai na frente das outras; sem conseguir lê-la, a posição inteira espera.
+    const nova = p.ultimaVela === 0 && proximaVela(p) <= ultimaFechada;
+    const daEntrada = nova ? entradas.get(chaveDaEntrada(p.symbol, p.abertaEm)) : [];
+    const daEntradaHedge = nova && p.hedge ? entradas.get(chaveDaEntrada(p.hedge.symbol, p.abertaEm)) : [];
+    if (caminho && (!p.hedge || caminhoHedge) && daEntrada && daEntradaHedge) {
+      const s = percorrer(
+        p,
+        [...daEntrada, ...caminho.velas],
+        caminho.cobrancas,
+        e,
+        caminhoHedge && { velas: [...daEntradaHedge, ...caminhoHedge.velas], cobrancas: caminhoHedge.cobrancas },
+      );
       if (s) {
         lista.push(fechar(e, p, s));
         continue;

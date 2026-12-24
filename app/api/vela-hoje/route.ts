@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { naJanela } from "@/lib/janela";
 
 /**
  * As velas de HORA da Bitstamp de anteontem, ontem e hoje: é daqui que a busca
@@ -36,7 +37,7 @@ export async function GET() {
   const inicio = Math.floor(agora / DIA) * DIA - 2 * DIA;
   try {
     // O `inicio` muda à meia-noite, e com ele a chave do cache: o dia novo nunca é servido do anterior.
-    const res = await fetch(`${ENDERECO}?step=3600&limit=72&start=${inicio}`, { next: { revalidate: 15 } });
+    const res = await fetch(`${ENDERECO}?step=3600&limit=72&start=${inicio}`, naJanela(15));
     if (!res.ok) throw new Error(`Bitstamp respondeu ${res.status}`);
     const corpo = (await res.json()) as { data?: { ohlc?: HoraBruta[] } };
     const brutas = corpo?.data?.ohlc;

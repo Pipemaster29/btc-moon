@@ -19,6 +19,7 @@
  *           npm run medir-robos -- --ate 2026-10-01             (a medição termina nesse dia)
  *           npm run medir-robos -- --regime                     (os robôs por regime de mercado, no desenho)
  *           npm run medir-robos -- --regime-regras              (`docs/preregistro-regime.md`)
+ *           npm run medir-robos -- --conjunto data/robos.json   (`docs/preregistro-conjunto.md`)
  *           npm run medir-robos -- --conferir-ao-vivo data/robos.json  (o ao vivo contra o motor)
  */
 
@@ -62,6 +63,7 @@ import {
   type Robo,
   type SimboloDaCorretora,
   type TradeRobo,
+  type RevisaoRobos,
 } from "../lib/robos";
 import {
   ESTATISTICAS_DA_FICHA,
@@ -880,6 +882,7 @@ function porMoeda(e: EstadoRobo): Map<string, number> {
   return m;
 }
 
+const pct3 = (v: number) => `${(v * 100).toFixed(3)}%`;
 const pct = (v: number) => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(1)}%`;
 const FIM = INICIO_DADOS + (fim + 1) * HORA;
 const janelas: [string, number, number][] = [
@@ -914,6 +917,10 @@ if (args.includes("--alvo-fundo")) {
 }
 if (args.includes("--piramide")) {
   await estudarPiramide();
+  process.exit(0);
+}
+if (args.includes("--conjunto")) {
+  await estudarConjunto(args[args.indexOf("--conjunto") + 1]);
   process.exit(0);
 }
 if (args.includes("--placebo")) {
@@ -1718,6 +1725,122 @@ function estudarReentrada(): void {
   }
 }
 
+/**
+ * O CONJUNTO (24/12/2026, `docs/preregistro-conjunto.md`, escrito antes desta
+ * função rodar): nove subcontas iguais do Momento, uma para cada par de janelas
+ * da grade, em vez da melhor delas. A régua é o walk-forward entre as MESMAS
+ * nove, que é o que se conseguia escolhendo em tempo real; o retorno da
+ * publicada na janela inteira não é régua, porque ela foi escolhida sobre ele.
+ * Junto, para o registro: os robôs e o fundo de 10/2026 em diante, que nenhuma
+ * escolha viu, e a régua de custo contra o livro de ofertas do ao vivo.
+ */
+async function estudarConjunto(arquivoVivo?: string): Promise<void> {
+  const NOVA = Date.parse("2026-10-01T00:00:00Z");
+  const CAPITAL = 10_000;
+  const nove = gradeDoMomento().filter((r) => r.id.endsWith("·posto·pir·alvo·vol"));
+  const extra: Extra = { capital: CAPITAL / nove.length };
+  const curvas = nove.map((r) => diaria(simular(r, INICIO, FIM, undefined, undefined, undefined, true, extra)));
+  const datas = retornosDiarios(curvas[0]).datas;
+  const colunas = curvas.map((c) => retornosDiarios(c).r);
+  // Sem repartir depois do começo: a soma dos patrimônios das nove.
+  const conjunto = retornosDiarios(curvas[0].map((p, k) => ({ t: p.t, patrimonio: curvas.reduce((a, c) => a + c[k].patrimonio, 0) }))).r;
+  const publicada = retornosDiarios(diaria(simular(MOMENTO, INICIO, FIM, undefined, undefined, undefined, true, { capital: CAPITAL }))).r;
+  const wf = walkForward(Array.from({ length: datas.length }, (_, t) => colunas.map((c) => c[t])), datas, 365, 180);
+  const k0 = datas.indexOf(wf.datas[0]);
+  const kn = datas.findIndex((t) => t > NOVA);
+  const mostra = (nome: string, r: number[], ds: number[]) => {
+    const x = fichaDe(r, ds);
+    console.log(`  ${nome.padEnd(30)} ${pct(x.retorno).padStart(9)} · Sharpe ${x.sharpe.toFixed(2)} · queda ${pct(x.quedaMaxima)}`);
+    return x;
+  };
+  console.log(`\n== inteira, até ${new Date(FIM).toISOString().slice(0, 10)}`);
+  const ci = mostra("conjunto das nove", conjunto, datas);
+  const pi = mostra("publicada", publicada, datas);
+  nove.forEach((r, j) => mostra(r.id.replace("·posto·pir·alvo·vol", ""), colunas[j], datas));
+  console.log(`\n== em tempo real, desde ${new Date(wf.datas[0] - DIA).toISOString().slice(0, 10)}`);
+  const ct = mostra("conjunto das nove", conjunto.slice(k0), datas.slice(k0));
+  const wt = mostra("walk-forward entre as nove", wf.r, wf.datas);
+  mostra("publicada (escolhida depois)", publicada.slice(k0), datas.slice(k0));
+  console.log("\n== nova, 10/2026 em diante");
+  const cn = mostra("conjunto das nove", conjunto.slice(kn), datas.slice(kn));
+  const pn = mostra("publicada", publicada.slice(kn), datas.slice(kn));
+  const criterios: [string, boolean][] = [
+    ["1. em tempo real, Sharpe maior que o do walk-forward", ct.sharpe > wt.sharpe],
+    ["2. em tempo real, queda menor que a do walk-forward", ct.quedaMaxima > wt.quedaMaxima],
+    ["3. na inteira, queda menor que a da publicada", ci.quedaMaxima > pi.quedaMaxima],
+    ["4. na nova, não perde mais que a publicada", cn.retorno >= pn.retorno],
+  ];
+  console.log("");
+  for (const [nome, ok] of criterios) console.log(`  ${ok ? "sim" : "NÃO"}  ${nome}`);
+  console.log(`→ ${criterios.every(([, ok]) => ok) ? "PASSA" : "REPROVADO"}`);
+
+  console.log("\n== para o registro: os robôs publicados na janela nova, dentro da simulação contínua");
+  const livros = ROBOS.map((r) => {
+    const viradas: { t: number; caixa: number; patrimonio: number }[] = [];
+    const e = simular(r, INICIO, FIM, undefined, undefined, undefined, true, { viradas });
+    return { r, d: retornosDiarios(diaria(e)), viradas, e };
+  });
+  for (const l of livros) mostra(l.r.nome, l.d.r.slice(l.d.datas.findIndex((t) => t > NOVA)), l.d.datas.slice(l.d.datas.findIndex((t) => t > NOVA)));
+  const comps = livros.filter((l) => l.r.id === "momento" || l.r.id === "fluxo");
+  const livre = comps.map((l) => {
+    const porT = new Map(l.viradas.map((v) => [v.t, v.patrimonio > 0 ? v.caixa / v.patrimonio : 0]));
+    return l.d.datas.map((t) => porT.get(t - DIA) ?? 1);
+  });
+  const f = paridadeDeRisco(comps.map((l) => l.d.r), comps[0].d.datas, 90, 20, undefined, livre);
+  mostra("Fundo (Momento + Fluxo)", f.r.slice(f.datas.findIndex((t) => t > NOVA)), f.datas.slice(f.datas.findIndex((t) => t > NOVA)));
+  mostra("Fundo, janela inteira", f.r, f.datas);
+  const btcD = datas.slice(kn).map((t) => {
+    const s = porSimbolo.get("BTCUSDT")!;
+    const i = Math.round((t - INICIO_DADOS) / HORA) - 1;
+    return s.c[i] / s.c[i - 24] - 1;
+  });
+  mostra("BTC parado", btcD, datas.slice(kn));
+
+  // O deflacionado do Momento com os meses novos dentro, na mesma régua do acaso.
+  const N = 300 + 14 + 3 + 9 + 41 + 10 + 1;
+  const variancia = Math.max(momentos(colunas.map((c) => sharpeDiario(c))).desvio ** 2, varianciaDoSharpeNulo(publicada.length));
+  const dsr = sharpeDeflacionado(publicada, N, variancia);
+  console.log(`\ndeflacionado do Momento até ${new Date(FIM).toISOString().slice(0, 10)}, ${N} tentativas: ${dsr.toFixed(3)}`);
+  const curta = (r: number[], ds: number[]) => {
+    const x = fichaDe(r, ds);
+    return { retorno: x.retorno, sharpe: x.sharpe, quedaMaxima: x.quedaMaxima };
+  };
+  const aPartir = (r: number[], ds: number[]) => curta(r.slice(ds.findIndex((t) => t > NOVA)), ds.slice(ds.findIndex((t) => t > NOVA)));
+  const revisao: RevisaoRobos = {
+    geradoEm: Date.now(),
+    ate: FIM,
+    novaDesde: NOVA,
+    tentativas: N,
+    deflacionadoMomento: dsr,
+    robos: [
+      ...livros.map((l) => ({ id: l.r.id, inteira: curta(l.d.r, l.d.datas), nova: aPartir(l.d.r, l.d.datas) })),
+      { id: "fundo", inteira: curta(f.r, f.datas), nova: aPartir(f.r, f.datas) },
+    ],
+    btcNova: curta(btcD, datas.slice(kn)),
+    conjunto: {
+      passou: criterios.every(([, ok]) => ok),
+      inteira: curta(conjunto, datas),
+      tempoReal: curta(conjunto.slice(k0), datas.slice(k0)),
+      walkForward: curta(wf.r, wf.datas),
+      nova: curta(conjunto.slice(kn), datas.slice(kn)),
+    },
+  };
+  await writeFile("data/robos-revisao.json", `${JSON.stringify(revisao)}\n`);
+  console.log("data/robos-revisao.json gravado");
+
+  if (!arquivoVivo) return;
+  // A régua de custo contra o livro de ofertas lido na entrada (o livro não inclui a taxa; `custoLado` inclui).
+  const vivo = JSON.parse(await readFile(arquivoVivo, "utf8")) as { robos: EstadoRobo[] };
+  console.log("\n== o custo por lado na entrada: o livro de ofertas + a taxa de 0,05%, contra a régua");
+  for (const e of vivo.robos) {
+    const xs = [...e.fechadas, ...e.abertas].filter((t) => t.livro !== undefined).map((t) => ({ livro: (t.livro as number) + 0.0005, regua: t.custoLado as number }));
+    if (xs.length === 0) continue;
+    const media = (f2: (x: { livro: number; regua: number }) => number) => xs.reduce((a, x) => a + f2(x), 0) / xs.length;
+    console.log(
+      `  ${e.nome.padEnd(15)} ${xs.length} entradas · livro médio ${pct3(media((x) => x.livro))}, 9º décimo ${pct3(quantil(xs.map((x) => x.livro), 0.9))} · régua média ${pct3(media((x) => x.regua))} · ${xs.filter((x) => x.livro > x.regua).length} acima da régua`,
+    );
+  }
+}
 /** Um número em [0, 1) fixado por (semente, dia, janela, moeda): o mesmo sorteio sempre que a conta for refeita. */
 function sortear(semente: number, i: number, janela: number, symbol: string): number {
   let h = 2_166_136_261 ^ semente;
@@ -2650,9 +2773,9 @@ if (fluxoRobo) {
  * 41 (`docs/preregistro-grandes.md`): 367. As regras para o mercado com medo,
  * 10 — 6 candidatas e 4 vizinhas do platô (`docs/preregistro-regime.md`): 377.
  * O `data/robos-medicao.json` de 13/10 foi gravado com 367; a próxima rodada
- * inteira grava com este número.
+ * inteira grava com este número, que soma 1 pelo conjunto de 24/12.
  */
-const TENTATIVAS_DA_PESQUISA = 300 + 14 + 3 + 9 + 41 + 10;
+const TENTATIVAS_DA_PESQUISA = 300 + 14 + 3 + 9 + 41 + 10 + 1;
 const SEMENTE = 20_261_010;
 const AMOSTRAS = 2000;
 /** Blocos de 20 dias em média: um mês de memória, o tamanho de uma alta de monstra. */

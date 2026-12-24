@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { lidoEm, naJanela } from "@/lib/janela";
 
 /**
  * A vela de HOJE do perpétuo BTCUSDT da Binance (negociado e marcação), para a
@@ -16,13 +17,15 @@ type Kline = [number, string, string, string, string, ...unknown[]];
 
 export async function GET() {
   try {
-    const [neg, marc] = await Promise.all(
+    const [negociado, marcacao] = await Promise.all(
       (["klines", "markPriceKlines"] as const).map(async (c) => {
-        const r = await fetch(`${BASE}/${c}?symbol=BTCUSDT&interval=1d&limit=1`, { next: { revalidate: 15 } });
+        const r = await fetch(`${BASE}/${c}?symbol=BTCUSDT&interval=1d&limit=1`, naJanela(15));
         if (!r.ok) throw new Error(`a Binance respondeu ${r.status}`);
-        return ((await r.json()) as Kline[])[0];
+        return { vela: ((await r.json()) as Kline[])[0], em: lidoEm(r) };
       }),
     );
+    const neg = negociado.vela;
+    const marc = marcacao.vela;
     if (!neg) throw new Error("sem vela");
     const n = (x: string) => Number(x);
     return NextResponse.json({
@@ -32,7 +35,7 @@ export async function GET() {
       baixa: n(neg[3]),
       ultimo: n(neg[4]),
       baixaMarcacao: marc && marc[0] === neg[0] ? n(marc[3]) : null,
-      lidaEm: Math.floor(Date.now() / 1000),
+      lidaEm: Math.floor((negociado.em ?? Date.now()) / 1000),
     });
   } catch (e) {
     return NextResponse.json({ erro: String(e) }, { status: 502 });

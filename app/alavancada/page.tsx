@@ -5,6 +5,7 @@ import { diasDasVelas } from "@/lib/cicloBtc";
 import type { LinhaPerpetuo, MedicaoAlavancada } from "@/lib/alavancado";
 import type { MedicaoPlano } from "@/lib/planoCiclo";
 import { juntarPerpetuo, lerPerpetuoBtc, type VelaDeHojePerp } from "@/lib/perpetuoBtc";
+import { naJanela } from "@/lib/janela";
 import { montarTela } from "@/lib/alavancadoTela";
 import { Agora, Ataques, Escolhas, ODinheiro, Operacoes, PorInicio, RealESuposto, SeuTresX } from "@/components/AlavancadaPanel";
 import { EstrategiaAoVivo, PlanoAfirmacao, PlanoDinheiro, PlanoFases, PlanoHoje, PlanoMedido, PlanoOperacoes } from "@/components/PlanoPanel";
@@ -42,7 +43,7 @@ async function montar() {
     let hoje: VelaDeHojePerp | null = null;
     let diasAoVivo = 0;
     try {
-      const r = await lerPerpetuoBtc(perpetuo.at(-1)![0] + DIA, { next: { revalidate: 300 } });
+      const r = await lerPerpetuoBtc(perpetuo.at(-1)![0] + DIA, naJanela(300));
       perpetuo = juntarPerpetuo(perpetuo, r.fechados);
       diasAoVivo = r.fechados.length;
       hoje = r.hoje;
