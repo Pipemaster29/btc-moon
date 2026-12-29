@@ -1,9 +1,9 @@
 {
   "comecouEm": 1788379200000,
-  "atualizadoEm": 1798506050000,
-  "caixa": 814.8911769261227,
-  "patrimonio": 854.3739778120943,
-  "retorno": -0.14562602218790577,
+  "atualizadoEm": 1798512999000,
+  "caixa": 818.9869982699202,
+  "patrimonio": 854.4622385015891,
+  "retorno": -0.1455377614984109,
   "abertas": [
     {
       "symbol": "APR",
@@ -12,10 +12,10 @@
       "precoEntrada": 0.02088,
       "valor": 8.179835945585015,
       "forca": 2,
-      "precoAtual": 0.02134,
-      "retorno": 0.04686089013757207,
-      "funding": 0.010231063885416666,
-      "ultimoFunding": 1798506050000,
+      "precoAtual": 0.02124,
+      "retorno": 0.03242068862895092,
+      "funding": 0.010303449302083332,
+      "ultimoFunding": 1798512999000,
       "ultimaTaxa": 0.00005,
       "horasFunding": 4,
       "precoLiquidacao": 0.0140244,
@@ -23,26 +23,6 @@
       "melhor": 0.02586,
       "stop": 0.25,
       "nivelStop": 0.01566
-    },
-    {
-      "symbol": "ARC",
-      "lado": "long",
-      "abertaEm": 1798439659000,
-      "precoEntrada": 0.03125,
-      "valor": 3.9903214803318683,
-      "forca": 1,
-      "precoAtual": 0.03186,
-      "retorno": 0.04667132372916661,
-      "funding": 0.0028886762708333364,
-      "ultimoFunding": 1798506050000,
-      "ultimaTaxa": 0.00005,
-      "horasFunding": 4,
-      "precoLiquidacao": 0.020989583333333332,
-      "risco": 0.003505494633530296,
-      "melhor": 0.0343,
-      "stop": 0.25,
-      "nivelStop": 0.0234375,
-      "contraDesde": 1798488033000
     },
     {
       "symbol": "HEI",
@@ -71,10 +51,10 @@
       "valor": 7.997722816645472,
       "forca": 2,
       "precoAtual": 0.01284,
-      "retorno": -0.08320940259039356,
-      "funding": 0.0012610743229166668,
-      "ultimoFunding": 1798506050000,
-      "ultimaTaxa": 0.00014675,
+      "retorno": -0.08333370282789355,
+      "funding": 0.0013853745604166668,
+      "ultimoFunding": 1798512999000,
+      "ultimaTaxa": 0.00008586,
       "horasFunding": 4,
       "precoLiquidacao": 0.008839133333333332,
       "risco": 0.007024739636153805,
@@ -89,10 +69,10 @@
       "precoEntrada": 0.4674,
       "valor": 8.07650115416788,
       "forca": 2,
-      "precoAtual": 0.4347,
-      "retorno": -0.21988634469489207,
-      "funding": 0.0010018774291666666,
-      "ultimoFunding": 1798506050000,
+      "precoAtual": 0.4387,
+      "retorno": -0.19428478916162273,
+      "funding": 0.0010742628458333334,
+      "ultimoFunding": 1798512999000,
       "ultimaTaxa": 0.00005,
       "horasFunding": 4,
       "precoLiquidacao": 0.31393699999999997,
@@ -108,10 +88,10 @@
       "precoEntrada": 0.04878,
       "valor": 8.32702774398024,
       "forca": 2,
-      "precoAtual": 0.04356,
-      "retorno": -0.33101488421335296,
-      "funding": 0.0009816738812499996,
-      "ultimoFunding": 1798506050000,
+      "precoAtual": 0.04372,
+      "retorno": -0.3212471712290358,
+      "funding": 0.0010540592979166664,
+      "ultimoFunding": 1798512999000,
       "ultimaTaxa": 0.00005,
       "horasFunding": 4,
       "precoLiquidacao": 0.0327639,
@@ -122,6 +102,20 @@
     }
   ],
   "fechadas": [
+    {
+      "symbol": "ARC",
+      "lado": "long",
+      "abertaEm": 1798439659000,
+      "fechadaEm": 1798512999000,
+      "precoEntrada": 0.03125,
+      "precoSaida": 0.03165,
+      "forca": 1,
+      "motivo": "painel mudou",
+      "retorno": 0.026438938312499764,
+      "funding": 0.0029610616875000027,
+      "resultado": 0.10549986346553641,
+      "dias": 0.8488425925925925
+    },
     {
       "symbol": "TAKE",
       "lado": "long",
@@ -7795,12 +7789,12 @@
       "dias": 0.3209837962962963
     }
   ],
-  "acertos": 282,
-  "encerradas": 548,
+  "acertos": 283,
+  "encerradas": 549,
   "porMotivo": {
     "painel mudou": {
-      "n": 260,
-      "retornoMedio": 0.17684119107489285
+      "n": 261,
+      "retornoMedio": 0.17626493723289136
     },
     "sem reação": {
       "n": 225,
@@ -7825,9 +7819,9 @@
   },
   "porLado": {
     "long": {
-      "n": 548,
-      "retornoMedio": -0.0014757108903268989,
-      "acertos": 282
+      "n": 549,
+      "retornoMedio": -0.0014248645347661945,
+      "acertos": 283
     }
   },
   "pico": 1108.580258763239,
@@ -15922,9 +15916,13 @@
     {
       "t": 1798505057000,
       "patrimonio": 854.3739778120943
+    },
+    {
+      "t": 1798512999000,
+      "patrimonio": 854.4622385015891
     }
   ],
-  "foraDoPerpetuo": 5652,
+  "foraDoPerpetuo": 5654,
   "regras": {
     "stopComprado": 0.25,
     "stopVendido": 0.25,
@@ -15951,279 +15949,279 @@
     "riscoMaximo": 0.25,
     "confirmacaoEntradaH": null
   },
-  "freio": 0.35346018503547993,
-  "riscoAberto": 0.038788316159332814,
+  "freio": 0.3538582648713654,
+  "riscoAberto": 0.03528282152580252,
   "comparacao": {
-    "meio": 1793442625000,
+    "meio": 1793446099500,
     "linhas": [
       {
         "nome": "publicado",
-        "retorno": -0.14562602218790577,
+        "retorno": -0.1455377614984109,
         "semAMelhor": {
           "ticker": "VELVET",
-          "retorno": -0.18549527933059395
+          "retorno": -0.1854070186410991
         },
         "quedaMaxima": -0.2946802240270393,
-        "encerradas": 548,
+        "encerradas": 549,
         "metades": [
-          0.03121028289559935,
-          -0.15471496724851352
+          0.029445811840037583,
+          -0.16774860743063924
         ],
         "maiorExposicao": 0.3493146293446579,
         "maiorRiscoAberto": 0.25000000000000006
       },
       {
         "nome": "anterior (até 23/09)",
-        "retorno": -0.3775859749826629,
+        "retorno": -0.37695683433710636,
         "semAMelhor": {
           "ticker": "HANA",
-          "retorno": -0.4289196830973838
+          "retorno": -0.42828842844845305
         },
         "quedaMaxima": -0.4954365781378153,
         "encerradas": 363,
         "metades": [
-          -0.2339170343814172,
-          -0.17667673094794145
+          -0.2341196200753315,
+          -0.24572681777979344
         ],
         "maiorExposicao": 0.39463949813000615,
         "maiorRiscoAberto": 0.25000000000000006
       },
       {
         "nome": "sem a saída sem reação",
-        "retorno": -0.26829230109971347,
+        "retorno": -0.2680638302765037,
         "semAMelhor": {
           "ticker": "COLLECT",
-          "retorno": -0.3045752401272882
+          "retorno": -0.30434676930407856
         },
         "quedaMaxima": -0.36872530037603557,
-        "encerradas": 458,
+        "encerradas": 459,
         "metades": [
-          -0.11421230924104975,
-          -0.24831468753774721
+          -0.11487656905501742,
+          -0.25910693591103184
         ],
         "maiorExposicao": 0.3266379754442929,
         "maiorRiscoAberto": 0.24999999999999994
       },
       {
         "nome": "com vendido a ¼",
-        "retorno": -0.18852557890167865,
+        "retorno": -0.18838269050594925,
         "semAMelhor": {
           "ticker": "VELVET",
-          "retorno": -0.22873363156929716
+          "retorno": -0.22859074317356776
         },
         "quedaMaxima": -0.2992313748914167,
-        "encerradas": 743,
+        "encerradas": 744,
         "metades": [
-          -0.02825084059636984,
-          -0.15992128190304533
+          -0.0298871572091437,
+          -0.16524494865407313
         ],
         "maiorExposicao": 0.34908472626287557,
         "maiorRiscoAberto": 0.25000000000000006
       },
       {
         "nome": "vendido com risco cheio",
-        "retorno": -0.22847957985983003,
+        "retorno": -0.22850278026964455,
         "semAMelhor": {
           "ticker": "AKE",
-          "retorno": -0.2967282565289836
+          "retorno": -0.2967514569387981
         },
         "quedaMaxima": -0.30656754108945206,
-        "encerradas": 766,
+        "encerradas": 767,
         "metades": [
-          -0.1232156988231945,
-          -0.14096873771399654
+          -0.12456685001910095,
+          -0.1619751650973349
         ],
         "maiorExposicao": 0.35818997059123897,
         "maiorRiscoAberto": 0.25
       },
       {
         "nome": "sem queimar toda saída",
-        "retorno": -0.3456991641375329,
+        "retorno": -0.34549577414525945,
         "semAMelhor": {
           "ticker": "BLESS",
-          "retorno": -0.3645474794471911
+          "retorno": -0.3643440894549177
         },
         "quedaMaxima": -0.46656441926576586,
-        "encerradas": 1102,
+        "encerradas": 1103,
         "metades": [
-          -0.17146921684106076,
-          -0.19270081027493569
+          -0.1711064598550186,
+          -0.15558719548805522
         ],
         "maiorExposicao": 0.3712605105269943,
         "maiorRiscoAberto": 0.24999999999999997
       },
       {
         "nome": "sem freio de queda",
-        "retorno": -0.2823595786441845,
+        "retorno": -0.2818765224981319,
         "semAMelhor": {
           "ticker": "VELVET",
-          "retorno": -0.3298128567789841
+          "retorno": -0.3293298006329315
         },
         "quedaMaxima": -0.4335765002160572,
-        "encerradas": 495,
+        "encerradas": 496,
         "metades": [
-          -0.0015826263105417349,
-          -0.2591831891219999
+          -0.003351734803323736,
+          -0.259492781619296
         ],
         "maiorExposicao": 0.40033678968150166,
         "maiorRiscoAberto": 0.25000000000000006
       },
       {
         "nome": "stop de 20%",
-        "retorno": -0.12853935575450093,
+        "retorno": -0.12841753008534385,
         "semAMelhor": {
           "ticker": "HEI",
-          "retorno": -0.17935532369455998
+          "retorno": -0.1792334980254029
         },
         "quedaMaxima": -0.3062715065339431,
-        "encerradas": 551,
+        "encerradas": 552,
         "metades": [
-          0.04448421403789138,
-          -0.16423241892731244
+          0.04251477920025648,
+          -0.15780447390981445
         ],
         "maiorExposicao": 0.43437753847388294,
         "maiorRiscoAberto": 0.25
       },
       {
         "nome": "com stop móvel 20/15",
-        "retorno": -0.16292316044530564,
+        "retorno": -0.16275391287305008,
         "semAMelhor": {
           "ticker": "HEI",
-          "retorno": -0.198359026684099
+          "retorno": -0.19818977911184354
         },
         "quedaMaxima": -0.2939898983079715,
-        "encerradas": 560,
+        "encerradas": 561,
         "metades": [
-          -0.006676427687722697,
-          -0.2275240468624007
+          -0.008222199224636628,
+          -0.2269241270162793
         ],
         "maiorExposicao": 0.3358466729164787,
         "maiorRiscoAberto": 0.25000000000000006
       },
       {
         "nome": "sem confirmar a saída",
-        "retorno": -0.18615247920400846,
+        "retorno": -0.18586557234182344,
         "semAMelhor": {
           "ticker": "BEAT",
-          "retorno": -0.21159052278007118
+          "retorno": -0.21138461098451766
         },
         "quedaMaxima": -0.29561810728251403,
         "encerradas": 1282,
         "metades": [
-          -0.11641180593241363,
-          -0.19151271231015654
+          -0.11717701631452038,
+          -0.19228551927817383
         ],
         "maiorExposicao": 0.31946429914805485,
         "maiorRiscoAberto": 0.24785232325119297
       },
       {
         "nome": "confirmar saída 1 h",
-        "retorno": -0.18156652080945612,
+        "retorno": -0.18131590623026894,
         "semAMelhor": {
           "ticker": "VELVET",
-          "retorno": -0.20909442351646268
+          "retorno": -0.2088438089372755
         },
         "quedaMaxima": -0.295497674228112,
         "encerradas": 785,
         "metades": [
-          -0.052887348645070054,
-          -0.20758755327292655
+          -0.05427796891992687,
+          -0.20425664025013457
         ],
         "maiorExposicao": 0.33349343984931756,
         "maiorRiscoAberto": 0.24826591941197954
       },
       {
         "nome": "confirmar saída 10 h",
-        "retorno": -0.1416437606660641,
+        "retorno": -0.14156291251094266,
         "semAMelhor": {
           "ticker": "VELVET",
-          "retorno": -0.1850056975958555
+          "retorno": -0.18492484944073406
         },
         "quedaMaxima": -0.2937620046398527,
         "encerradas": 503,
         "metades": [
-          0.04523668460607988,
-          -0.2024843453239552
+          0.043474071755932764,
+          -0.20279614598832818
         ],
         "maiorExposicao": 0.3497979224798866,
         "maiorRiscoAberto": 0.25000000000000006
       },
       {
         "nome": "confirmar entrada 1 h",
-        "retorno": -0.16606685938949983,
+        "retorno": -0.1659752289663815,
         "semAMelhor": {
           "ticker": "BLESS",
-          "retorno": -0.20366179398477324
+          "retorno": -0.2035701635616548
         },
         "quedaMaxima": -0.2924873613745195,
-        "encerradas": 470,
+        "encerradas": 471,
         "metades": [
-          0.009012113635999075,
-          -0.1851562438652523
+          0.008010162447798397,
+          -0.19597804000820795
         ],
         "maiorExposicao": 0.35136051747020663,
         "maiorRiscoAberto": 0.25000000000000006
       },
       {
         "nome": "filtro funding 0,015%",
-        "retorno": -0.16268714860021183,
+        "retorno": -0.1624996107756992,
         "semAMelhor": {
           "ticker": "VELVET",
-          "retorno": -0.20265826789564012
+          "retorno": -0.2024707300711276
         },
         "quedaMaxima": -0.2965782357296066,
         "encerradas": 526,
         "metades": [
-          0.0058895411812840415,
-          -0.14333020673970365
+          0.004383107802049313,
+          -0.2231240886947069
         ],
         "maiorExposicao": 0.3234546346436689,
         "maiorRiscoAberto": 0.25
       },
       {
         "nome": "filtro varejo 3,5",
-        "retorno": -0.10950682207060514,
+        "retorno": -0.10941223869428962,
         "semAMelhor": {
           "ticker": "VELVET",
-          "retorno": -0.15096096481158083
+          "retorno": -0.15086638143526532
         },
         "quedaMaxima": -0.27738061148406534,
-        "encerradas": 503,
+        "encerradas": 504,
         "metades": [
-          0.11455878456433943,
-          -0.22057922182928924
+          0.11267127786288977,
+          -0.22669176507704025
         ],
         "maiorExposicao": 0.3481633041762031,
         "maiorRiscoAberto": 0.24999999999999997
       },
       {
         "nome": "escala 1,5x",
-        "retorno": -0.19832291362921461,
+        "retorno": -0.1982219506604641,
         "semAMelhor": {
           "ticker": "VELVET",
-          "retorno": -0.2511950287715058
+          "retorno": -0.2510940658027553
         },
         "quedaMaxima": -0.3344543470469401,
-        "encerradas": 509,
+        "encerradas": 510,
         "metades": [
-          -0.053181925681210274,
-          -0.2029288243940055
+          -0.057292177127613475,
+          -0.21334689545314556
         ],
         "maiorExposicao": 0.35600167185004833,
         "maiorRiscoAberto": 0.2499545276985603
       },
       {
         "nome": "escala 2x",
-        "retorno": -0.23534721637546152,
+        "retorno": -0.23523786307159666,
         "semAMelhor": {
           "ticker": "VELVET",
-          "retorno": -0.2854182809729392
+          "retorno": -0.28530892766907434
         },
         "quedaMaxima": -0.3936270943539918,
-        "encerradas": 509,
+        "encerradas": 510,
         "metades": [
-          -0.12623241114643657,
-          -0.2561836625636357
+          -0.1278650357085337,
+          -0.25997044657795376
         ],
         "maiorExposicao": 0.3584360346502474,
         "maiorRiscoAberto": 0.24983559882382264
@@ -24317,6 +24315,10 @@
       {
         "t": 1798505057000,
         "patrimonio": 622.4140250173372
+      },
+      {
+        "t": 1798512999000,
+        "patrimonio": 623.0431656628937
       }
     ]
   },
@@ -24468,6 +24470,7 @@
   },
   "avisos": {
     "enviados": [
+      "F|ARC|1798439659000|1798512999000",
       "F|TAKE|1798428878000|1798488033000",
       "F|BANK|1798443740000|1798488033000",
       "F|BSB|1798204853000|1798464498000",
@@ -24766,8 +24769,7 @@
       "A|ON|1796096272000",
       "A|ALLO|1796096272000",
       "A|HOME|1796096272000",
-      "A|BSB|1796096272000",
-      "A|ZEREBRO|1796096272000"
+      "A|BSB|1796096272000"
     ]
   }
 }
